@@ -88,6 +88,16 @@ jobs:
             fi
           fi
 
+      # 网关体检：全量 4 小时的任务不能抓一半挂在代理 5xx 上；先最多等 15 分钟。
+      - name: 网关体检（抖动时最多等 15 分钟）
+        if: steps.mode.outputs.mode != 'skip'
+        env:
+          TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+          TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
+        run: |
+          uv run --no-project --with tushare --with pandas \
+            python scripts/check_gateway.py --wait 900
+
       - name: runner 抓财务/指数 -> parquet（全量）
         if: steps.mode.outputs.mode == 'full'
         env:
@@ -116,9 +126,17 @@ jobs:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
-            python scripts/fetch_earnings_daily.py --outdir artifacts_fund \
-            --date "${{ steps.mode.outputs.target_date }}" ${{ steps.mode.outputs.express_flag }}
+          # 增量峰值日 ~25 分钟，重试一次不会撞 timeout-minutes；全量不重试（会超时）
+          for attempt in 1 2; do
+            if uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+                 python scripts/fetch_earnings_daily.py --outdir artifacts_fund \
+                 --date "${{ steps.mode.outputs.target_date }}" ${{ steps.mode.outputs.express_flag }}; then
+              exit 0
+            fi
+            echo "::warning::增量抓取第 $attempt/2 次失败"
+            if [ "$attempt" = "2" ]; then exit 1; fi
+            sleep 120
+          done
 
       - name: 打代码 bundle（服务器免连 GitHub，随 parquet 一起 scp）
         if: steps.mode.outputs.mode != 'skip'

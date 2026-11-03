@@ -24,13 +24,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
 
+      # 网关体检：代理 5xx 往往持续几分钟（2026-10-30 那次连挂 3 天），先等一会儿再抓，
+      # 比抓一半失败更省时；token 失效这类非瞬时错误会立刻退出，不浪费等待。
+      - name: 网关体检（抖动时最多等 10 分钟）
+        env:
+          TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+          TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
+        run: |
+          uv run --no-project --with tushare --with pandas \
+            python scripts/check_gateway.py --wait 600
+
       - name: runner 抓取全部数据 -> parquet
         env:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
-            python scripts/fetch_all_parquet.py --outdir artifacts --days 3
+          # 抓取是幂等的（parquet 覆盖写），整步重试安全；单次失败会白丢一整天增量
+          for attempt in 1 2 3; do
+            if uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+                 python scripts/fetch_all_parquet.py --outdir artifacts --days 3; then
+              exit 0
+            fi
+            echo "::warning::抓取第 $attempt/3 次失败"
+            if [ "$attempt" = "3" ]; then exit 1; fi
+            sleep 120
+          done
 
       - name: 传 parquet 到服务器
         uses: appleboy/scp-action@v0.1.7

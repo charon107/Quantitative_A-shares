@@ -21,6 +21,14 @@ jobs:
           fetch-depth: 0   # 打 git bundle 需要完整历史
       - uses: astral-sh/setup-uv@v5
 
+      - name: 网关体检（抖动时最多等 10 分钟）
+        env:
+          TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+          TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
+        run: |
+          uv run --no-project --with tushare --with pandas \
+            python scripts/check_gateway.py --wait 600
+
       - name: runner 抓估值历史 -> parquet
         env:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
