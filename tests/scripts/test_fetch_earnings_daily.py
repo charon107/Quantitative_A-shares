@@ -22,6 +22,8 @@ def test_empty_reports_on_trading_day_warns_and_completes(tmp_path, monkeypatch,
         ],
     )
     monkeypatch.setattr(fetch_daily.tsc, "configure_rate_limiter", lambda *args: None)
+    # 抓取前会探活网关（fa3d15c 加的防线），测试里不需要真发请求
+    monkeypatch.setattr(fetch_daily.tsc, "assert_gateway_ok", lambda *a, **kw: None)
     monkeypatch.setattr(fetch_daily.tsc, "fetch_forecast_by_date", lambda date: pd.DataFrame())
     monkeypatch.setattr(fetch_daily.tsc, "fetch_disclosed_report_codes", lambda date, tail_days: [])
     monkeypatch.setattr(
