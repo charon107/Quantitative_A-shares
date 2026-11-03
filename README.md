@@ -82,6 +82,18 @@ cd frontend && npm run build      # 产出 frontend/dist/
 
 财务/估值等低频数据分别由 `fundamentals_refresh.yml`、`valuation_backfill.yml` 维护。
 
+抓取前各 workflow 都会先跑 `scripts/check_gateway.py` 探活，用于区分「代理网关挂了」和「token 失效」：
+
+```bash
+uv run python scripts/check_gateway.py                 # 单次体检：域名可达性 + token 鉴权
+uv run python scripts/check_gateway.py --wait 600      # 抖动时最多轮询 10 分钟
+uv run python scripts/check_gateway.py --url https://backup.stockai888.top
+# 退出码：0 正常；2 token 无效/配置错（重试无意义）；3 网关不可达
+```
+
+边缘 5xx（响应头 `server=cloudflare` + `cf-ray`）说明代理源站挂了，与 token 无关，需联系服务商；
+HTTP 200 但 `code=40101`／HTTP 401 才是 token 过期。
+
 ## 部署
 
 见 [deploy/README.md](deploy/README.md)。要点：服务器装 DuckDB（`uv sync`）、建库、`api.service` 跑 uvicorn 托管 `/api` + 前端 `dist/`，Redis 做缓存。
