@@ -145,9 +145,16 @@ class DurationSummary(BaseModel):
     max: int | None
 
 
+class DurationBucket(BaseModel):
+    duration: int
+    closed: int
+    ongoing: int
+
+
 class MaDuration(BaseModel):
     summary: DurationSummary
-    samples: list[DurationSample]
+    buckets: list[DurationBucket] = []
+    samples: list[DurationSample] = []
 
 
 class ScreeningRow(BaseModel):

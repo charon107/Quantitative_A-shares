@@ -15,6 +15,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from src.api.routes import analytics, auth, earnings_calendar, export, market, paper, rankings, screening, sql, stocks, tenants
@@ -42,6 +43,8 @@ app.add_middleware(
     allow_headers=["*"],
     allow_credentials=True,
 )
+# 对 ≥ 1KB 的 JSON/静态响应启用 GZip 压缩，大幅降低公网传输耗时
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # API 路由统一挂在 /api 下
 app.include_router(market.router, prefix="/api")

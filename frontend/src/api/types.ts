@@ -131,6 +131,12 @@ export interface DurationSample {
   ongoing: boolean;
 }
 
+export interface DurationBucket {
+  duration: number;
+  closed: number;
+  ongoing: number;
+}
+
 export interface MaDuration {
   summary: {
     total: number;
@@ -140,7 +146,8 @@ export interface MaDuration {
     p90: number | null;
     max: number | null;
   };
-  samples: DurationSample[];
+  buckets: DurationBucket[];
+  samples?: DurationSample[];
 }
 
 export interface Status {

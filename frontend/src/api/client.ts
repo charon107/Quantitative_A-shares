@@ -6,6 +6,7 @@ import type {
   CompanyInfo,
   DayMovers,
   DividendRow,
+  DurationSample,
   EarningsCalendarDates,
   EarningsCalendarDay,
   EarningsNews,
@@ -214,6 +215,13 @@ export const useScreeningChart = (year: number | null, code: string | null) =>
 
 export const useMaDuration = () =>
   useQuery({ queryKey: ["maDuration"], queryFn: () => get<MaDuration>("/ma-duration") });
+
+export const useMaDurationSamples = (duration: number | null) =>
+  useQuery({
+    queryKey: ["maDurationSamples", duration],
+    queryFn: () => get<DurationSample[]>(`/ma-duration/samples?duration=${duration}`),
+    enabled: duration != null,
+  });
 
 // 财报日历：month 为 null 时后端返回最近 120 天（含最近披露日，供初始定位）
 export const useEarningsCalendarDates = (month: string | null) =>
