@@ -21,8 +21,6 @@ from datetime import date
 
 import pandas as pd
 
-from src import db
-
 # ===== 策略阈值（单位为小数；tushare 采集层已 ÷100 归一化）=====
 ROE_MEAN_MIN = 0.15    # 条件1：近5年平均 ROE
 ROE_MIN_MIN = 0.10     # 条件1：近5年最小 ROE
@@ -61,16 +59,6 @@ def compute_cagr(v_start: float, v_end: float, years: int) -> float:
     if v_start <= 0 or v_end <= 0:
         return float("nan")
     return (v_end / v_start) ** (1.0 / years) - 1.0
-
-
-def load_fundamental_panel(path: str | None = None) -> pd.DataFrame:
-    """读取全市场年报财务面板。列：code/year/ann_date/roe/netprofit_yoy/debt_ratio/net_profit/cfo。"""
-    df = db.query_df(
-        "SELECT code, year, ann_date, roe, netprofit_yoy, debt_ratio, net_profit, cfo "
-        "FROM stock_fundamental",
-        path=path,
-    )
-    return _finalize_panel(df)
 
 
 def _finalize_panel(df: pd.DataFrame) -> pd.DataFrame:
@@ -204,23 +192,3 @@ def select_pool(
         return pd.DataFrame(columns=["year", "code", "code_name"])
     out = pd.concat(rows, ignore_index=True)
     return out.sort_values(["year", "code"]).reset_index(drop=True)
-
-
-def run_selection(
-    start_year: int = DEFAULT_START_YEAR,
-    end_year: int = DEFAULT_END_YEAR,
-    path: str | None = None,
-) -> pd.DataFrame:
-    """跑逐年选股（独立进程用；自开只读连接）。返回 DataFrame[year, code, code_name]。"""
-    panel = load_fundamental_panel(path=path)
-    if panel.empty:
-        return pd.DataFrame(columns=["year", "code", "code_name"])
-    name_map = db.query_df("SELECT code, code_name FROM stock_meta", path=path)
-    nm = dict(zip(name_map["code"], name_map["code_name"])) if not name_map.empty else {}
-    try:
-        li = db.query_df("SELECT code, list_date, industry FROM stock_info", path=path)
-        list_dates = dict(zip(li["code"], li["list_date"])) if not li.empty else {}
-        industries = dict(zip(li["code"], li["industry"])) if not li.empty else {}
-    except Exception:
-        list_dates, industries = {}, {}
-    return select_pool(panel, nm, start_year, end_year, list_dates=list_dates, industries=industries)

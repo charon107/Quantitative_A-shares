@@ -73,10 +73,6 @@ export function setTheme(mode: ThemeMode): void {
   listeners.forEach((l) => l());
 }
 
-export function toggleTheme(): void {
-  setTheme(currentTheme === "dark" ? "light" : "dark");
-}
-
 export function subscribeTheme(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

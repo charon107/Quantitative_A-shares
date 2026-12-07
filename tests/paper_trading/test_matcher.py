@@ -156,7 +156,7 @@ def test_limit_buy_expires_when_unreachable(paper_env):
 def test_limit_buy_expires_on_limit_up(paper_env):
     market_path, paper_path = paper_env
     aid = make_account()
-    order = place(aid, "sh.600000", "buy", 1000, "limit", 11.0)
+    place(aid, "sh.600000", "buy", 1000, "limit", 11.0)
     backdate_orders(paper_path, LIMIT_DAY)
     result = run_match(market_path, paper_path, LIMIT_DAY)
     assert result.expired == 1
@@ -183,7 +183,7 @@ def test_limit_sell_fills_when_close_above_limit(paper_env):
 def test_limit_expires_when_suspended(paper_env):
     market_path, paper_path = paper_env
     aid = make_account()
-    order = place(aid, "sz.002594", "buy", 1000, "limit", 10.5)
+    place(aid, "sz.002594", "buy", 1000, "limit", 10.5)
     backdate_orders(paper_path, SUSPEND_DAY)
     result = run_match(market_path, paper_path, SUSPEND_DAY)
     assert result.expired == 1
@@ -204,7 +204,7 @@ def test_st_stock_limit_up_at_5pct(paper_env):
 def test_chinext_limit_up_at_20pct(paper_env):
     market_path, paper_path = paper_env
     aid = make_account()
-    order = place(aid, "sz.300750", "buy", 100)
+    place(aid, "sz.300750", "buy", 100)
     backdate_orders(paper_path, CHINEXT_LIMIT_DAY)   # +20.0% 涨停
     result = run_match(market_path, paper_path, CHINEXT_LIMIT_DAY)
     assert result.skipped == 1
@@ -221,7 +221,7 @@ def test_t1_buy_then_sell_next_day(paper_env):
 
     # 当日买入不可卖：可卖 = 持仓 - pending 卖单。成交后持仓 1000 可卖 1000
     # （T+1 由撮合时机保证：卖单最早于下一交易日收盘成交）
-    sell = place(aid, "sz.002594", "sell", 1000)
+    place(aid, "sz.002594", "sell", 1000)
     backdate_orders(paper_path, DAY2)
     result = run_match(market_path, paper_path, DAY2)
     assert result.filled == 1

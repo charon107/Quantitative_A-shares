@@ -86,7 +86,7 @@ def main() -> None:
 
         def _fetch_and_store(d: str) -> tuple[str, bool]:
             """抓取单日全市场快照 → 加锁写 DB。返回 (date, has_data)。"""
-            raw, factor = fetch_market_snapshot(d)
+            raw, factor, _valuation = fetch_market_snapshot(d)  # 估值不在本脚本重建范围
             has_data = not raw.empty
             with db_lock:
                 if not raw.empty:

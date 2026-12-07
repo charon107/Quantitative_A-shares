@@ -1,5 +1,4 @@
 """FastAPI 端点测试（TestClient + 临时 DuckDB）。"""
-import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import app

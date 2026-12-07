@@ -363,28 +363,6 @@ def fetch_ths_hot(trade_date: str) -> pd.DataFrame:
     return df[cols].sort_values("rank_no").reset_index(drop=True)
 
 
-def fetch_daily_raw(code: str, start_date: str, end_date: str = "") -> pd.DataFrame:
-    """拉取未复权日线原始价：date/open/high/low/close/volume/amount/pctChg。"""
-    ts_code = _to_ts_code(code)
-    df = _call_with_retry(
-        f"fetch_daily_raw({code})",
-        _pro().daily,
-        ts_code=ts_code,
-        start_date=_to_ts_date(start_date),
-        end_date=_to_ts_date(end_date),
-    )
-    if df is None or df.empty:
-        return pd.DataFrame()
-    df = df.copy()
-    df["date"] = pd.to_datetime(df["trade_date"], format="%Y%m%d", errors="coerce")
-    df = df.rename(columns={"vol": "volume", "pct_chg": "pctChg"})
-    for col in ["open", "high", "low", "close", "volume", "amount", "pctChg"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-    df = df.dropna(subset=["date"])
-    df = df.sort_values(["date"]).drop_duplicates(subset=["date"], keep="last").reset_index(drop=True)
-    return df[["date", "open", "high", "low", "close", "volume", "amount", "pctChg"]]
-
-
 # daily_basic 的估值指标列（PE/PB/PS/股息率/市值）。与换手率同一响应返回，
 # 扩 fields 即可拿到，零新增调用量。total_mv/circ_mv 单位万元，dv_* 为百分数，
 # 均按 tushare 原单位入库（前端换算展示）。
@@ -416,35 +394,6 @@ def fetch_daily_basic_series(code: str, start_date: str, end_date: str = "") -> 
     return df[cols].sort_values("date").drop_duplicates(subset=["date"], keep="last").reset_index(drop=True)
 
 
-def fetch_turnover(code: str, start_date: str, end_date: str = "") -> pd.DataFrame:
-    """拉取换手率：date/turn（百分比）。fetch_daily_basic_series 的薄壳，保持原输出契约。"""
-    df = fetch_daily_basic_series(code, start_date, end_date)
-    if df.empty:
-        return pd.DataFrame()
-    return df[["date", "turn"]]
-
-
-def fetch_adj_factor_series(code: str, start_date: str, end_date: str = "") -> pd.DataFrame:
-    """拉取复权因子序列：code/trade_date/adj_factor（trade_date 为 Timestamp）。"""
-    ts_code = _to_ts_code(code)
-    df = _call_with_retry(
-        f"fetch_adj_factor_series({code})",
-        _pro().adj_factor,
-        ts_code=ts_code,
-        start_date=_to_ts_date(start_date),
-        end_date=_to_ts_date(end_date),
-    )
-    if df is None or df.empty:
-        return pd.DataFrame()
-    df = df.copy()
-    df["trade_date"] = pd.to_datetime(df["trade_date"], format="%Y%m%d", errors="coerce")
-    df["adj_factor"] = pd.to_numeric(df["adj_factor"], errors="coerce")
-    df["code"] = code
-    df = df.dropna(subset=["trade_date"])
-    df = df.sort_values(["trade_date"]).drop_duplicates(subset=["trade_date"], keep="last").reset_index(drop=True)
-    return df[["code", "trade_date", "adj_factor"]]
-
-
 def compute_qfq(raw_df: pd.DataFrame, factor_df: pd.DataFrame, code: str) -> pd.DataFrame:
     """
     用未复权日线 + 复权因子计算前复权K线：qfq_price = price * adj_factor / 最新adj_factor。
@@ -474,34 +423,6 @@ def compute_qfq(raw_df: pd.DataFrame, factor_df: pd.DataFrame, code: str) -> pd.
     cols = ["date", "code", "open", "high", "low", "close", "volume", "amount", "pctChg", "turn", "adjustflag"]
     out = out[[c for c in cols if c in out.columns]]
     return out.sort_values(["date"]).drop_duplicates(subset=["date"], keep="last").reset_index(drop=True)
-
-
-def fetch_kline_qfq(code: str, start_date: str, end_date: str = "", fields: list[str] | None = None) -> pd.DataFrame:
-    """
-    给只要"现成前复权K线"的脚本用：内部拼好 daily + adj_factor（必要时再加 turn）。
-
-    fields 为空时返回全部列（含 turn）；传入时只在需要 "turn" 才额外查
-    daily_basic（换手率不需要复权调整，省一次请求）。
-    """
-    raw = fetch_daily_raw(code, start_date, end_date)
-    if raw.empty:
-        return pd.DataFrame()
-    # 复权基准固定查到"今天"，不能用 raw 的 end_date（见 compute_qfq 的说明）。
-    factor = fetch_adj_factor_series(code, start_date, end_date="")
-    df = compute_qfq(raw, factor, code)
-
-    need_turn = fields is None or "turn" in fields
-    if need_turn:
-        turn = fetch_turnover(code, start_date, end_date)
-        if not turn.empty:
-            df = df.merge(turn, on="date", how="left")
-        else:
-            df["turn"] = pd.NA
-
-    if fields:
-        keep = [c for c in fields if c in df.columns]
-        df = df[keep]
-    return df
 
 
 def fetch_daily_by_date(trade_date: str) -> pd.DataFrame:
@@ -565,12 +486,6 @@ def fetch_daily_basic_by_date(trade_date: str) -> pd.DataFrame:
     return df[cols]
 
 
-def fetch_turnover_by_date(trade_date: str) -> pd.DataFrame:
-    """一次请求拿全市场某一天的换手率。返回 code/date/turn。
-    fetch_daily_basic_by_date 的薄壳，保持原输出契约。"""
-    return fetch_daily_basic_by_date(trade_date)[["code", "date", "turn"]]
-
-
 def _year_from_end_date(s: pd.Series) -> pd.Series:
     """从 tushare 报告期 end_date（'YYYYMMDD'）取年份 Int64；非年报(非 1231)返回 NA 交由调用方过滤。"""
     end = s.astype(str)
@@ -585,8 +500,8 @@ def _ann_date_iso(s: pd.Series) -> pd.Series:
 
 
 # ============ 财务报表原始报告期帧（全部季度报告期，年度/季度组装共用） ============
-# 四个 fetch_*_raw 各发一次 API 请求、保留全部报告期行；fetch_fina_indicator 等
-# 年度 fetcher 变为其薄壳（_annual_slice 过滤年报行），输出契约不变。
+# 四个 fetch_*_raw 各发一次 API 请求、保留全部报告期行；年度口径由 _annual_slice
+# 过滤年报行得到。
 # 同一响应双喂 assemble_annual_from_raw / assemble_quarterly_fundamental，零新增调用量。
 
 # fina_indicator 中按百分数返回、统一 ÷100 归一为小数的列
@@ -732,27 +647,6 @@ def _annual_slice(raw: pd.DataFrame, metric_cols: list[str]) -> pd.DataFrame:
     return df[cols].reset_index(drop=True)
 
 
-def fetch_fina_indicator(code: str) -> pd.DataFrame:
-    """单只股票的财务指标（年报口径）。返回 code/year/ann_date/roe/netprofit_yoy（仅年报行）。"""
-    return _annual_slice(fetch_fina_raw(code), _ANNUAL_FINA_COLS)
-
-
-def fetch_income(code: str) -> pd.DataFrame:
-    """单只股票的利润表（年报口径）净利润。返回 code/year/ann_date/net_profit（归母优先，退回 n_income）。"""
-    return _annual_slice(fetch_income_raw(code), _ANNUAL_INCOME_COLS)
-
-
-def fetch_cashflow(code: str) -> pd.DataFrame:
-    """单只股票的现金流量表（年报口径）经营活动现金流净额。返回 code/year/ann_date/cfo。"""
-    return _annual_slice(fetch_cashflow_raw(code), _ANNUAL_CASHFLOW_COLS)
-
-
-def fetch_balancesheet(code: str) -> pd.DataFrame:
-    """单只股票的资产负债表（年报口径）。
-    返回列：code/year/ann_date/st_borr/lt_borr/bond_payable/total_assets/equity。"""
-    return _annual_slice(fetch_balancesheet_raw(code), _ANNUAL_BALANCE_COLS)
-
-
 # assemble_annual_fundamental 产出的指标列（与 db.FUNDAMENTAL_COLUMNS 的指标部分一致）
 METRIC_COLUMNS = ("roe", "netprofit_yoy", "debt_ratio", "net_profit", "cfo")
 
@@ -776,7 +670,7 @@ def assemble_annual_fundamental(
                      全部年份由资产负债表计算（缺项视为 0，无资产负债表行则为 NaN）。
 
     fina 缺失年份需要推算，是因为代理的 fina_indicator 缺 2006-2011 整段，
-    而三大报表全历史齐全（见 fetch_fina_indicator 注）。
+    而三大报表全历史齐全（见 fetch_fina_raw 注）。
 
     ann_date 四级回退：fina_indicator → income → balancesheet → cashflow，
     确保尽可能多的年份有公告日（用于前端股价图财报竖线）。

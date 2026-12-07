@@ -5,7 +5,6 @@ Redis 在测试环境整体禁用（根 conftest REDIS_ENABLED=False），故直
 """
 import fnmatch
 
-import pytest
 
 from src import cache
 from src.cache import _make_key, _safe_tenant

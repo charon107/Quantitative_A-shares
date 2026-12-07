@@ -56,7 +56,7 @@ FUNDAMENTAL_COLUMNS = [
     "code", "year", "ann_date", "roe", "netprofit_yoy",
     "debt_ratio", "net_profit", "cfo",
 ]
-# 逐年回测选股池（来自 fundamental_screen.run_selection）
+# 逐年回测选股池（来自 fundamental_screen.select_pool）
 SELECTED_COLUMNS = ["year", "code", "code_name"]
 # 季度基本面（展示用；与 tushare_client.QUARTERLY_METRIC_COLUMNS 的指标部分保持一致，
 # 有单测守护两者同步）。累计(YTD)列与 q_ 单季列并存，q_net_profit/q_revenue/q_cfo

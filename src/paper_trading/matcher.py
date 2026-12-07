@@ -14,7 +14,6 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 
-import duckdb
 
 from src import cache, db
 from src.paper_trading import config as cfg

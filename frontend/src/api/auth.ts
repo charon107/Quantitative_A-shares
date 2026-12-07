@@ -26,10 +26,6 @@ export function isLoggedIn(): boolean {
   return accessToken !== null;
 }
 
-export function getAccessToken(): string | null {
-  return accessToken;
-}
-
 export function subscribeAuth(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

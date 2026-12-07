@@ -3,7 +3,7 @@
 读取 fundamental.parquet / index.parquet，upsert stock_fundamental / index_daily →
 upsert 季度基本面/分红/业绩预告/业绩快报（fundamental_quarterly/dividend/forecast/
 express.parquet，存在才入，展示用与选股解耦）→
-跑 fundamental_screen.run_selection 全量替换 selected_stocks → 清理退市股 →
+跑 fundamental_screen.select_pool 全量替换 selected_stocks → 清理退市股 →
 原子替换 + 清 Redis 缓存。
 
 用法：uv run python scripts/load_fundamentals.py /tmp/ingest_fund [--incremental]

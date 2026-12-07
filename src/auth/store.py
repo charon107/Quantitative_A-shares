@@ -36,14 +36,6 @@ def get_tenant(tenant_id: str) -> dict | None:
         return _tenant_dict(row) if row else None
 
 
-def set_tenant_status(tenant_id: str, status: str) -> bool:
-    """停用/恢复租户（active / suspended / deleted）。返回是否有行被更新。"""
-    with paper_store.connect() as c:
-        c.execute("UPDATE tenants SET status = ?, updated_at = current_timestamp WHERE tenant_id = ?",
-                  [status, tenant_id])
-        return c.execute("SELECT COUNT(*) FROM tenants WHERE tenant_id = ?", [tenant_id]).fetchone()[0] > 0
-
-
 def _tenant_dict(row) -> dict:
     return {"tenant_id": row[0], "name": row[1], "status": row[2],
             "created_at": _fmt_ts(row[3])}
