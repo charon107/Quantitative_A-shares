@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useEarnings, useQuarterlyFundamental } from "../api/client";
 import type { ExpressRow, QuarterlyFundamentalPoint } from "../api/types";
-import { Card, CardHeader } from "./Card";
 import { Empty, Loading } from "./States";
 import { QuarterlyFundamentalChart } from "../charts/QuarterlyFundamentalChart";
 import type { FundamentalMode } from "../charts/QuarterlyFundamentalChart";
@@ -16,7 +15,6 @@ const QUARTER_BY_MONTH: Record<string, number> = { "03": 1, "06": 2, "09": 3, "1
 const safeDiv = (a: number | null, b: number | null) =>
   a == null || b == null || b === 0 ? null : a / b;
 
-/** 最新快报仅作为前端预览点叠加；正式季度点入库后自动替代，不回写正式财报表。 */
 function withExpressPreview(
   points: QuarterlyFundamentalPoint[],
   expressRows: ExpressRow[],
@@ -103,21 +101,9 @@ export function FundamentalPanel({
   );
   const hasExpressPreview = points[points.length - 1]?.source === "express";
 
-  if (q.isLoading) {
-    return (
-      <Card>
-        <CardHeader title="季度基本面" />
-        <Loading />
-      </Card>
-    );
-  }
+  if (q.isLoading) return <Loading label="加载季度基本面…" />;
   if (q.error || !q.data || q.data.points.length === 0) {
-    return (
-      <Card>
-        <CardHeader title="季度基本面" />
-        <Empty label="该股票暂无季度基本面数据" />
-      </Card>
-    );
+    return <Empty label="该股票暂无季度基本面数据" />;
   }
 
   const baseSubtitle =
@@ -126,38 +112,36 @@ export function FundamentalPanel({
       : "单季口径（相邻累计差分，Q1=累计）· 缺口断线不插值 · 总债务=短借+长借+应付债券";
 
   return (
-    <Card>
-      <CardHeader
-        title="季度基本面"
-        subtitle={`${baseSubtitle}${hasExpressPreview ? " · 最新快报为预览点，正式财报披露后自动替换" : ""}`}
-        right={
-          <div
-            role="tablist"
-            aria-label="基本面统计口径"
-            className="inline-flex rounded-xl border border-line bg-panel2 p-1"
-          >
-            {MODES.map((m) => {
-              const active = mode === m.key;
-              return (
-                <button
-                  key={m.key}
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setMode(m.key)}
-                  className={`min-h-[30px] rounded-lg px-3 py-1 text-xs font-medium transition active:scale-[0.98] ${
-                    active ? "bg-panel text-clay shadow-soft" : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-        }
-      />
-      <div className="px-2 pb-2">
-        <QuarterlyFundamentalChart points={points} mode={mode} focus={focus} />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted">
+          {baseSubtitle}
+          {hasExpressPreview ? " · 最新快报为预览点，正式财报披露后自动替换" : ""}
+        </p>
+        <div
+          role="tablist"
+          aria-label="基本面统计口径"
+          className="inline-flex rounded-lg bg-panel2 p-0.5"
+        >
+          {MODES.map((m) => {
+            const active = mode === m.key;
+            return (
+              <button
+                key={m.key}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMode(m.key)}
+                className={`min-h-[28px] rounded-md px-3 py-1 text-xs font-medium transition ${
+                  active ? "bg-panel text-clay shadow-soft" : "text-muted hover:text-ink"
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </Card>
+      <QuarterlyFundamentalChart points={points} mode={mode} focus={focus} />
+    </div>
   );
 }

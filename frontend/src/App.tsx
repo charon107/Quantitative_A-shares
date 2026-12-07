@@ -195,9 +195,9 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-cream text-ink">
-      {/* 桌面端可折叠侧边栏（sidebars.md / layout.md） */}
+      {/* 桌面端可折叠侧边栏（sidebars.md：次级柔和底色 + 1px 细线分隔主画布） */}
       {sidebarOpen && (
-        <aside className="glass-bar sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-panel2/70 lg:flex">
           <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accentFill text-white shadow-soft"
@@ -233,7 +233,7 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* 顶部 Liquid Glass 浮动工具栏 */}
         <header className="glass-bar sticky top-0 z-30 border-b">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-2.5">
               {/* 桌面端：收起/展开侧边栏按钮 */}
               <button
@@ -325,8 +325,8 @@ export default function App() {
           </div>
         </header>
 
-        {/* 主内容区（移动端预留底部 Tab Bar 安全区） */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
+        {/* 主内容区（开放全幅画布，移动端预留底部 Tab Bar 安全区） */}
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pb-10">
           <div key={page} className="animate-view-in">
           {page === "overview" && <Overview onOpenStock={(code) => openStock(code, null, "overview")} />}
           {page === "stock" && (

@@ -5,59 +5,58 @@
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  /* Light Mode — Apple 系统级浅色纸面 + 高对比交互钴蓝 + A股严格红涨绿跌 */
-  --c-canvas: 245 245 247; /* #F5F5F7 */
-  --c-surface: 255 255 255; /* #FFFFFF */
-  --c-subtle: 235 235 240; /* #EBEBF0 */
-  --c-ink: 29 29 31; /* #1D1D1F */
-  --c-muted: 88 88 96; /* #585860 (7.05:1 on white) */
-  --c-line: 216 216 223; /* #D8D8DF */
-  --c-accent: 10 88 202; /* #0A58CA (6.44:1 on white) */
+  /* Light Mode — 开放纯净主画布 (#FFFFFF) + 轻盈侧栏/槽位 (#F4F5F7) + 1px 细线体系 */
+  --c-canvas: 255 255 255; /* #FFFFFF 开放主画布，去卡片化基座 */
+  --c-surface: 255 255 255; /* #FFFFFF 浮层/主表面 */
+  --c-subtle: 244 245 247; /* #F4F5F7 侧栏底色 / 次级交互槽 */
+  --c-ink: 23 24 28; /* #17181C 主文本 */
+  --c-muted: 92 95 104; /* #5C5F68 次级文本 (6.46:1 on white) */
+  --c-line: 229 231 235; /* #E5E7EB 1px 细分隔线 */
+  --c-accent: 10 88 202; /* #0A58CA 交互钴蓝 (6.44:1 on white) */
   --c-accent-hover: 8 66 152; /* #084298 */
-  --c-accent-fill: 10 88 202; /* #0A58CA (white text 6.44:1) */
-  --c-up: 184 37 30; /* #B8251E (6.32:1 on white) */
-  --c-up-fill: 184 37 30; /* #B8251E */
-  --c-down: 20 108 59; /* #146C3B (6.49:1 on white) */
-  --c-down-fill: 20 108 59; /* #146C3B */
-  --c-amber: 133 82 0; /* #855200 (6.55:1 on white) */
-  --c-danger: 180 35 24; /* #B42318 (6.57:1 on white) */
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-elevated: rgba(255, 255, 255, 0.88);
-  --glass-border: rgba(29, 29, 31, 0.08);
+  --c-accent-fill: 10 88 202; /* #0A58CA */
+  --c-up: 184 37 30; /* #B8251E 上涨红 (6.32:1 on white) */
+  --c-up-fill: 184 37 30;
+  --c-down: 20 108 59; /* #146C3B 下跌绿 (6.49:1 on white) */
+  --c-down-fill: 20 108 59;
+  --c-amber: 133 82 0; /* #855200 进行中/警示 (6.55:1 on white) */
+  --c-danger: 180 35 24; /* #B42318 错误/破坏性 (6.57:1 on white) */
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(23, 24, 28, 0.08);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-canvas: 12 13 16; /* #0C0D10 */
-  --c-surface: 22 24 29; /* #16181D */
-  --c-subtle: 34 37 44; /* #22252C */
-  --c-ink: 245 245 247; /* #F5F5F7 */
-  --c-muted: 161 161 170; /* #A1A1AA (6.93:1 on surface) */
-  --c-line: 46 50 59; /* #2E323B */
-  --c-accent: 94 160 255; /* #5EA0FF (6.72:1 on surface) */
-  --c-accent-hover: 125 180 255; /* #7DB4FF */
-  --c-accent-fill: 27 100 218; /* #1B64DA (white text 5.41:1) */
-  --c-up: 255 110 99; /* #FF6E63 (6.48:1 on surface) */
-  --c-up-fill: 201 51 42; /* #C9332A (white text 5.26:1) */
-  --c-down: 58 210 130; /* #3AD282 (9.07:1 on surface) */
-  --c-down-fill: 23 122 69; /* #177A45 (white text 5.38:1) */
-  --c-amber: 243 183 63; /* #F3B73F (9.86:1 on surface) */
-  --c-danger: 255 110 99; /* #FF6E63 */
-  --glass-bg: rgba(18, 20, 25, 0.78);
-  --glass-bg-elevated: rgba(28, 30, 37, 0.86);
-  --glass-border: rgba(255, 255, 255, 0.1);
+  --c-canvas: 14 16 20; /* #0E1014 开放深色主画布 */
+  --c-surface: 20 23 29; /* #14171D 浮层/弹框表面 */
+  --c-subtle: 27 31 39; /* #1B1F27 侧栏底色 / 次级交互槽 */
+  --c-ink: 243 244 246; /* #F3F4F6 */
+  --c-muted: 156 163 175; /* #9CA3AF */
+  --c-line: 40 45 55; /* #282D37 1px 细分隔线 */
+  --c-accent: 94 160 255; /* #5EA0FF */
+  --c-accent-hover: 125 180 255;
+  --c-accent-fill: 27 100 218; /* #1B64DA */
+  --c-up: 255 110 99; /* #FF6E63 */
+  --c-up-fill: 201 51 42;
+  --c-down: 58 210 130; /* #3AD282 */
+  --c-down-fill: 23 122 69;
+  --c-amber: 243 183 63; /* #F3B73F */
+  --c-danger: 255 110 99;
+  --glass-bg: rgba(14, 16, 20, 0.82);
+  --glass-bg-elevated: rgba(22, 25 32, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.09);
 }
 
-/* 尚未挂载 JS 的极早期兜底 */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --c-canvas: 12 13 16;
-    --c-surface: 22 24 29;
-    --c-subtle: 34 37 44;
-    --c-ink: 245 245 247;
-    --c-muted: 161 161 170;
-    --c-line: 46 50 59;
+    --c-canvas: 14 16 20;
+    --c-surface: 20 23 29;
+    --c-subtle: 27 31 39;
+    --c-ink: 243 244 246;
+    --c-muted: 156 163 175;
+    --c-line: 40 45 55;
     --c-accent: 94 160 255;
     --c-accent-hover: 125 180 255;
     --c-accent-fill: 27 100 218;
@@ -67,9 +66,9 @@
     --c-down-fill: 23 122 69;
     --c-amber: 243 183 63;
     --c-danger: 255 110 99;
-    --glass-bg: rgba(18, 20, 25, 0.78);
-    --glass-bg-elevated: rgba(28, 30, 37, 0.86);
-    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-bg: rgba(14, 16, 20, 0.82);
+    --glass-bg-elevated: rgba(22, 25 32, 0.92);
+    --glass-border: rgba(255, 255, 255, 0.09);
   }
 }
 
@@ -77,10 +76,10 @@
   :root,
   :root[data-theme="light"] {
     --c-muted: 58 58 64;
-    --c-line: 160 160 172;
+    --c-line: 160 164 174;
   }
   :root[data-theme="dark"] {
-    --c-muted: 212 212 220;
+    --c-muted: 212 215 224;
     --c-line: 92 98 112;
   }
 }
@@ -109,17 +108,14 @@
 }
 
 @layer components {
+  /* 仅保留给真正需要轻容器的弹层/极少数强调块 */
   .card {
-    @apply bg-panel border border-line rounded-2xl shadow-soft;
+    @apply bg-panel border border-line rounded-xl;
   }
   .card-pad {
     @apply p-5;
   }
-  /* 无框呼吸画布容器：用 1px 细线替代厚重块感 */
-  .surface-section {
-    @apply bg-panel/95 border border-line/80 rounded-2xl;
-  }
-  /* Liquid Glass 功能层（仅用于导航栏、工具栏、底栏等浮层控件，绝不用于内容卡片） */
+  /* Liquid Glass 功能层（仅用于导航栏、工具栏、底栏、下拉弹层） */
   .glass-bar {
     background: var(--glass-bg);
     border-color: var(--glass-border);
@@ -137,7 +133,7 @@
 @keyframes viewIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -146,42 +142,42 @@
 }
 
 .animate-view-in {
-  animation: viewIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: viewIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hero-wash-up {
   background-image: radial-gradient(
-    90% 140% at 0% 0%,
-    rgb(var(--c-up) / 0.08) 0%,
-    transparent 62%
+    75% 130% at 0% 0%,
+    rgb(var(--c-up) / 0.075) 0%,
+    transparent 60%
   );
 }
 
 .hero-wash-down {
   background-image: radial-gradient(
-    90% 140% at 0% 0%,
-    rgb(var(--c-down) / 0.08) 0%,
-    transparent 62%
+    75% 130% at 0% 0%,
+    rgb(var(--c-down) / 0.075) 0%,
+    transparent 60%
   );
 }
 
 .hero-wash-neutral {
   background-image: radial-gradient(
-    90% 140% at 0% 0%,
-    rgb(var(--c-accent) / 0.07) 0%,
-    transparent 62%
+    75% 130% at 0% 0%,
+    rgb(var(--c-accent) / 0.065) 0%,
+    transparent 60%
   );
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgb(var(--c-muted) / 0.25);
+  background: rgb(var(--c-muted) / 0.24);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {

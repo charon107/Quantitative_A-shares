@@ -1,13 +1,12 @@
 import { useMemo, useState } from "react";
 import { useMaDuration } from "../api/client";
-import { Card, CardHeader } from "../components/Card";
-import { KpiCard } from "../components/KpiCard";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { IconClose } from "../components/Icons";
 import { ErrorState, Loading } from "../components/States";
 import { ExpandToggle } from "../components/ExpandToggle";
 import { DurationHistogram } from "../charts/DurationHistogram";
 
-const INITIAL_ROWS = 10;
+const INITIAL_ROWS = 12;
 
 export function MaDuration({
   initialPick,
@@ -45,89 +44,131 @@ export function MaDuration({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-        <KpiCard label="样本总数" value={s.total.toLocaleString("zh-CN")} tone="neutral" />
-        <KpiCard label="中位时长" value={s.median == null ? "—" : `${s.median} 日`} tone="clay" />
-        <KpiCard label="P90 时长" value={s.p90 == null ? "—" : `${s.p90} 日`} tone="neutral" />
-        <KpiCard label="最长" value={s.max == null ? "—" : `${s.max} 日`} tone="neutral" />
-        <KpiCard label="未结束" value={s.ongoing.toLocaleString("zh-CN")} tone="down" />
-      </div>
+    <div className="space-y-8">
+      {/* 无框横向指标带（1px 细竖线分隔，告别 5 个 KPI 方块） */}
+      <section className="grid grid-cols-2 gap-y-4 border-b border-line pb-6 md:grid-cols-5 md:divide-x md:divide-line">
+        <MetricItem label="样本总数" value={<AnimatedNumber value={s.total} format={(v) => Math.round(v).toLocaleString("zh-CN")} />} />
+        <MetricItem
+          label="中位持续时长"
+          value={s.median == null ? "—" : `${s.median} 日`}
+          valueClass="text-clay"
+          padded
+        />
+        <MetricItem label="P90 时长" value={s.p90 == null ? "—" : `${s.p90} 日`} padded />
+        <MetricItem label="最长纪录" value={s.max == null ? "—" : `${s.max} 日`} padded />
+        <MetricItem
+          label="当前未结束"
+          value={<AnimatedNumber value={s.ongoing} format={(v) => Math.round(v).toLocaleString("zh-CN")} />}
+          valueClass="text-amber"
+          padded
+        />
+      </section>
 
-      <Card>
-        <CardHeader title="MA5 &gt; MA20 持续时长分布" subtitle="点击柱子查看该时长的个股明细" />
-        <div className="px-2 pb-3">
-          <DurationHistogram samples={q.data!.samples} onPick={selectDuration} />
+      {/* 全宽分布直方图舞台 */}
+      <section>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-ink">MA5 &gt; MA20 持续时长分布</h2>
+            <p className="mt-0.5 text-xs text-muted">点击任意柱子在下方展开该持续天数的个股明细</p>
+          </div>
+          {pick != null && (
+            <span className="rounded-md bg-clay/10 px-2.5 py-1 text-xs font-medium text-clay">
+              已选：持续 {pick} 日（{drill.length} 条）
+            </span>
+          )}
         </div>
-      </Card>
+        <DurationHistogram samples={q.data!.samples} onPick={selectDuration} height={380} />
+      </section>
 
       {pick != null && (
-        <Card>
-          <CardHeader
-            title={`持续 ${pick} 日的个股（${drill.length}）`}
-            subtitle="未结束样本优先排列，点击名称跳转 K 线并聚焦该金叉区间"
-            right={
-              <button
-                onClick={() => {
-                  setPick(null);
-                  onClearPick?.();
-                }}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-line bg-panel px-2.5 py-1 text-xs font-medium text-muted transition hover:text-ink"
-              >
-                <IconClose size={13} />
-                <span>收起</span>
-              </button>
-            }
-          />
-          <div className="px-2 pb-4">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line text-left text-xs text-muted">
-                    <th className="px-3 py-2.5 font-medium">名称</th>
-                    <th className="px-3 py-2.5 font-medium">代码</th>
-                    <th className="px-3 py-2.5 font-medium">上穿日</th>
-                    <th className="px-3 py-2.5 font-medium">结束日</th>
-                    <th className="px-3 py-2.5 font-medium">状态</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((r, i) => (
-                    <tr key={`${r.code}-${i}`} className="border-b border-line/60 transition hover:bg-panel2/70">
-                      <td className="px-3 py-2.5">
-                        <button
-                          onClick={() => onOpenStock(r.code, { start: r.start_date, end: r.end_date }, pick!)}
-                          className="min-h-[28px] font-medium text-ink underline-offset-2 hover:text-clay hover:underline"
-                          title="查看个股（聚焦该金叉区间）"
-                        >
-                          {r.code_name ?? "—"}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2.5 nums text-xs text-muted">{r.code}</td>
-                      <td className="px-3 py-2.5 nums">{r.start_date}</td>
-                      <td className="px-3 py-2.5 nums">{r.end_date}</td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${
-                            r.ongoing ? "bg-amber/15 text-amber" : "bg-up/12 text-up"
-                          }`}
-                        >
-                          {r.ongoing ? "未结束" : "已结束"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <section className="animate-view-in border-t border-line pt-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-ink">
+                持续 {pick} 日的个股（{drill.length}）
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">未结束样本优先排列，点击名称跳转 K 线并聚焦该金叉区间</p>
             </div>
-            <ExpandToggle
-              expanded={expanded}
-              hiddenCount={drill.length - INITIAL_ROWS}
-              onToggle={() => setExpanded((v) => !v)}
-            />
+            <button
+              onClick={() => {
+                setPick(null);
+                onClearPick?.();
+              }}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-line bg-panel px-2.5 py-1 text-xs font-medium text-muted transition hover:text-ink"
+            >
+              <IconClose size={13} />
+              <span>收起</span>
+            </button>
           </div>
-        </Card>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-muted">
+                  <th className="py-2.5 pr-3 font-medium">名称</th>
+                  <th className="px-3 py-2.5 font-medium">代码</th>
+                  <th className="px-3 py-2.5 font-medium">上穿日</th>
+                  <th className="px-3 py-2.5 font-medium">结束日</th>
+                  <th className="py-2.5 pl-3 font-medium">状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r, i) => (
+                  <tr key={`${r.code}-${i}`} className="border-b border-line/60 transition hover:bg-panel2/70">
+                    <td className="py-2.5 pr-3">
+                      <button
+                        onClick={() => onOpenStock(r.code, { start: r.start_date, end: r.end_date }, pick!)}
+                        className="min-h-[28px] font-medium text-ink underline-offset-2 hover:text-clay hover:underline"
+                        title="查看个股（聚焦该金叉区间）"
+                      >
+                        {r.code_name ?? "—"}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2.5 nums text-xs text-muted">{r.code}</td>
+                    <td className="px-3 py-2.5 nums">{r.start_date}</td>
+                    <td className="px-3 py-2.5 nums">{r.end_date}</td>
+                    <td className="py-2.5 pl-3">
+                      <span
+                        className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${
+                          r.ongoing ? "bg-amber/15 text-amber" : "bg-up/12 text-up"
+                        }`}
+                      >
+                        {r.ongoing ? "未结束" : "已结束"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ExpandToggle
+            expanded={expanded}
+            hiddenCount={drill.length - INITIAL_ROWS}
+            onToggle={() => setExpanded((v) => !v)}
+          />
+        </section>
       )}
+    </div>
+  );
+}
+
+function MetricItem({
+  label,
+  value,
+  valueClass = "text-ink",
+  padded = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  valueClass?: string;
+  padded?: boolean;
+}) {
+  return (
+    <div className={padded ? "md:pl-6" : ""}>
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className={`mt-1 text-2xl font-semibold tracking-tight nums sm:text-3xl ${valueClass}`}>
+        {value}
+      </div>
     </div>
   );
 }

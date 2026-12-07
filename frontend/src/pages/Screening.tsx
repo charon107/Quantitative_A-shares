@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useScreening, useScreeningChart, useScreeningYears } from "../api/client";
 import type { ScreeningRow } from "../api/types";
-import { Card, CardHeader } from "../components/Card";
-import { IconClose } from "../components/Icons";
+import { FavoriteStar } from "../components/FavoriteStar";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { YearCombobox } from "../components/YearCombobox";
 import { ScreeningChart } from "../charts/ScreeningChart";
 
-const pct = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(2)}%`);
-const yi = (v: number | null) => (v == null ? "—" : `${(v / 1e8).toFixed(2)} 亿`);
+const pct = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
+const yi = (v: number | null) => (v == null ? "—" : `${(v / 1e8).toFixed(1)}亿`);
 const ratio = (v: number | null) => (v == null ? "—" : v.toFixed(2));
 
 type SortKey = "roe" | "netprofit_yoy" | "debt_ratio" | "cfo_np_ratio" | "net_profit";
@@ -16,7 +15,7 @@ type SortKey = "roe" | "netprofit_yoy" | "debt_ratio" | "cfo_np_ratio" | "net_pr
 const SORT_COLS: { key: SortKey; label: string }[] = [
   { key: "roe", label: "ROE" },
   { key: "netprofit_yoy", label: "净利增速" },
-  { key: "debt_ratio", label: "总债务/总资产" },
+  { key: "debt_ratio", label: "债务比" },
   { key: "cfo_np_ratio", label: "现金流/净利" },
   { key: "net_profit", label: "净利润" },
 ];
@@ -34,7 +33,6 @@ export function Screening({ onOpenStock }: { onOpenStock: (code: string) => void
   }, [years.data, year]);
 
   const list = useScreening(year);
-  const chart = useScreeningChart(year, picked);
   const rows = list.data ?? [];
 
   const sortedRows = useMemo(() => {
@@ -49,162 +47,161 @@ export function Screening({ onOpenStock }: { onOpenStock: (code: string) => void
     });
   }, [rows, sort]);
 
+  // 切换年份后默认选中第一只，右侧回测图即时展示
+  useEffect(() => {
+    if (sortedRows.length > 0 && (!picked || !sortedRows.some((r) => r.code === picked))) {
+      setPicked(sortedRows[0].code);
+    }
+  }, [sortedRows, picked]);
+
+  const activeRow = sortedRows.find((r) => r.code === picked) ?? sortedRows[0] ?? null;
+  const chart = useScreeningChart(year, activeRow?.code ?? null);
+
   const toggleSort = (key: SortKey) => {
-    setSort((prev) => {
-      if (prev?.key === key) return { key, asc: !prev.asc };
-      return { key, asc: false };
-    });
+    setSort((prev) => (prev?.key === key ? { key, asc: !prev.asc } : { key, asc: false }));
   };
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader
-          title="基本面选股"
-          subtitle="逐年回测池 · 近5年 ROE≥15%(最低≥10%) / 净利增速≥10% / 净利CAGR≥15% / 总债务/总资产<50% / 现金流÷净利≥0.7 · 剔除银行股"
-        />
-        {years.data && years.data.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-line/60 px-5 pb-3.5">
-            <span className="text-xs font-medium text-muted">选股年份</span>
-            <YearCombobox
-              years={years.data}
-              value={year}
-              onChange={(y) => {
-                setYear(y);
-                setPicked(null);
-              }}
-            />
-            {rows.length > 0 && (
-              <span className="nums ml-auto text-xs text-muted">入选 {rows.length} 只 · 点击表头可排序</span>
-            )}
-          </div>
-        )}
-        <div className="px-2 pb-4">
-          {years.isLoading || list.isLoading ? (
-            <Loading />
-          ) : list.error ? (
-            <div className="p-4"><ErrorState error={list.error} /></div>
-          ) : sortedRows.length === 0 ? (
-            <Empty label="该年份暂无符合基本面条件的股票，可切换其他年份查看。" />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line text-left text-xs text-muted">
-                    <th className="px-3 py-2.5 font-medium">#</th>
-                    <th className="px-3 py-2.5 font-medium">名称</th>
-                    <th className="px-3 py-2.5 font-medium">代码</th>
-                    {SORT_COLS.map((col) => {
-                      const active = sort?.key === col.key;
-                      return (
-                        <th
-                          key={col.key}
-                          aria-sort={active ? (sort.asc ? "ascending" : "descending") : "none"}
-                          className="px-3 py-2.5 text-right font-medium"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleSort(col.key)}
-                            className={`inline-flex min-h-[28px] items-center gap-1 rounded px-1 transition hover:text-ink ${
-                              active ? "font-semibold text-clay" : ""
-                            }`}
-                          >
-                            <span>{col.label}</span>
-                            <span aria-hidden className="text-[11px]">
-                              {active ? (sort.asc ? "▲" : "▼") : "↕"}
-                            </span>
-                          </button>
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedRows.map((row: ScreeningRow, i) => {
-                    const selected = picked === row.code;
-                    return (
-                      <tr
-                        key={row.code}
-                        tabIndex={0}
-                        aria-selected={selected}
-                        onClick={() => setPicked(row.code)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setPicked(row.code);
-                          }
-                        }}
-                        className={`cursor-pointer border-b border-line/60 transition hover:bg-panel2/80 ${
-                          selected ? "bg-clay/10" : ""
-                        }`}
-                      >
-                        <td className="px-3 py-2.5 nums text-muted">{i + 1}</td>
-                        <td className="px-3 py-2.5">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenStock(row.code);
-                            }}
-                            className="min-h-[28px] font-medium text-ink underline-offset-2 hover:text-clay hover:underline"
-                            title="查看个股详情"
-                          >
-                            {row.code_name ?? "—"}
-                          </button>
-                        </td>
-                        <td className="px-3 py-2.5 nums text-xs text-muted">{row.code}</td>
-                        <td className="px-3 py-2.5 text-right nums">{pct(row.roe)}</td>
-                        <td className="px-3 py-2.5 text-right nums">{pct(row.netprofit_yoy)}</td>
-                        <td className="px-3 py-2.5 text-right nums">{pct(row.debt_ratio)}</td>
-                        <td className="px-3 py-2.5 text-right nums">{ratio(row.cfo_np_ratio)}</td>
-                        <td className="px-3 py-2.5 text-right nums">{yi(row.net_profit)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {picked && year != null && (
-        <Card>
-          <CardHeader
-            title={`股价图 · ${chart.data?.code_name ?? picked}`}
-            subtitle={`${year} 年初起 · 截止 ${chart.data?.next_pub ?? "最新"} · 虚线为财报公布日 · 悬停看相对财报日的超额收益`}
-            right={
+    <div className="space-y-5">
+      {/* 顶部无框策略条件与年份/排序条 */}
+      <div className="space-y-3 border-b border-line pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {years.data && years.data.length > 0 && (
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => onOpenStock(picked)}
-                  className="min-h-[32px] rounded-lg px-2.5 text-xs font-medium text-clay transition hover:bg-clay/10"
-                >
-                  在个股查询打开
-                </button>
-                <button
-                  onClick={() => setPicked(null)}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-line bg-panel px-2.5 py-1 text-xs font-medium text-muted transition hover:text-ink"
-                >
-                  <IconClose size={13} />
-                  <span>收起</span>
-                </button>
+                <span className="text-xs font-medium text-muted">选股年份</span>
+                <YearCombobox
+                  years={years.data}
+                  value={year}
+                  onChange={(y) => {
+                    setYear(y);
+                    setPicked(null);
+                  }}
+                />
               </div>
-            }
-          />
-          <div className="px-2 pb-3">
-            {chart.isLoading ? (
-              <Loading />
-            ) : chart.error ? (
-              <div className="p-4"><ErrorState error={chart.error} /></div>
-            ) : (
-              <ScreeningChart
-                stock={chart.data?.stock ?? []}
-                index={chart.data?.index ?? []}
-                pubDates={chart.data?.pub_dates ?? []}
-                nextPub={chart.data?.next_pub ?? null}
-              />
+            )}
+            {rows.length > 0 && (
+              <span className="nums text-xs text-muted">入选 {rows.length} 只</span>
             )}
           </div>
-        </Card>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs text-muted">排序</span>
+            {SORT_COLS.map((col) => {
+              const active = sort?.key === col.key;
+              return (
+                <button
+                  key={col.key}
+                  type="button"
+                  onClick={() => toggleSort(col.key)}
+                  className={`min-h-[30px] rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    active ? "bg-clay/12 text-clay" : "bg-panel2 text-muted hover:text-ink"
+                  }`}
+                >
+                  {col.label}
+                  {active && <span className="ml-1">{sort.asc ? "▲" : "▼"}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="text-xs text-muted">
+          策略条件：近 5 年 ROE ≥ 15%（最低 ≥ 10%）/ 净利增速 ≥ 10% / 净利 CAGR ≥ 15% / 总债务/总资产 &lt; 50% / 现金流÷净利 ≥ 0.7 · 剔除银行股
+        </p>
+      </div>
+
+      {years.isLoading || list.isLoading ? (
+        <Loading label="加载选股池…" />
+      ) : list.error ? (
+        <ErrorState error={list.error} />
+      ) : sortedRows.length === 0 ? (
+        <Empty label="该年份暂无符合基本面条件的股票，可切换其他年份查看。" />
+      ) : (
+        /* 主从分栏视图：左选股清单 + 右回测超额收益图 */
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-line">
+          <div className="lg:col-span-5 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto lg:pr-5">
+            <div className="divide-y divide-line/60">
+              {sortedRows.map((row: ScreeningRow, i) => {
+                const selected = activeRow?.code === row.code;
+                return (
+                  <button
+                    key={row.code}
+                    type="button"
+                    onClick={() => setPicked(row.code)}
+                    aria-pressed={selected}
+                    className={`w-full rounded-lg px-2.5 py-3 text-left transition ${
+                      selected ? "bg-clay/10" : "hover:bg-panel2/75"
+                    }`}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className={`nums text-xs font-semibold ${selected ? "text-clay" : "text-muted"}`}>
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                        <span className={`truncate text-sm font-semibold ${selected ? "text-clay" : "text-ink"}`}>
+                          {row.code_name ?? "—"}
+                        </span>
+                        <span className="nums shrink-0 text-xs text-muted">{row.code}</span>
+                      </div>
+                      <span className="nums shrink-0 text-xs font-semibold text-ink">
+                        ROE {pct(row.roe)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-6 text-xs text-muted">
+                      <span className="nums">增速 {pct(row.netprofit_yoy)}</span>
+                      <span className="nums">债务 {pct(row.debt_ratio)}</span>
+                      <span className="nums">现净比 {ratio(row.cfo_np_ratio)}</span>
+                      <span className="nums">净利 {yi(row.net_profit)}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="min-w-0 lg:sticky lg:top-16 lg:col-span-7 lg:self-start lg:pl-7">
+            {activeRow && year != null && (
+              <div key={`${year}-${activeRow.code}`} className="animate-view-in space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+                  <div className="flex items-center gap-1.5">
+                    <FavoriteStar code={activeRow.code} name={activeRow.code_name} />
+                    <div>
+                      <div className="flex items-baseline gap-2.5">
+                        <h3 className="text-xl font-semibold text-ink">
+                          {chart.data?.code_name ?? activeRow.code_name ?? activeRow.code}
+                        </h3>
+                        <span className="nums text-xs text-muted">{activeRow.code}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {year} 年初起 · 截止 {chart.data?.next_pub ?? "最新"} · 虚线为财报公布日 · 悬停查看超额收益
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => onOpenStock(activeRow.code)}
+                    className="min-h-[34px] rounded-lg border border-clay/40 bg-clay/10 px-3 py-1.5 text-xs font-medium text-clay transition hover:bg-clay/15 active:scale-[0.98]"
+                  >
+                    进入完整研究 →
+                  </button>
+                </div>
+
+                {chart.isLoading ? (
+                  <Loading label="加载回测股价图…" />
+                ) : chart.error ? (
+                  <ErrorState error={chart.error} />
+                ) : (
+                  <ScreeningChart
+                    stock={chart.data?.stock ?? []}
+                    index={chart.data?.index ?? []}
+                    pubDates={chart.data?.pub_dates ?? []}
+                    nextPub={chart.data?.next_pub ?? null}
+                    height={500}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
