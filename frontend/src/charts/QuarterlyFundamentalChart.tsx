@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import ReactECharts from "echarts-for-react";
 import type { EChartsOption, EChartsType } from "echarts";
 import type { QuarterlyFundamentalPoint } from "../api/types";
-import { C, axisBase, baseOption, tooltipBase } from "../theme/echarts";
+import { useChartTheme } from "../theme/echarts";
 
 export type FundamentalMode = "cum" | "single";
 
@@ -13,10 +13,7 @@ interface QuarterlyFundamentalChartProps {
   height?: number | string;
 }
 
-// 默认缩放到最近 N 个季度（dataZoom 起点按数据量换算）
 const DEFAULT_QUARTERS = 20;
-
-// 比率系列名集合（tooltip 按名称区分 % 与 亿元 格式）
 const RATIO_SERIES = new Set(["ROE", "净利率", "毛利率"]);
 
 interface TooltipParam {
@@ -32,22 +29,13 @@ const reportPeriod = (p: QuarterlyFundamentalPoint) =>
   `${p.year}Q${p.quarter}${p.source === "express" ? "·快报" : ""}`;
 const disclosureDate = (p: QuarterlyFundamentalPoint) => p.ann_date ?? "披露日未知";
 
-/**
- * 季度基本面三联图（共享 X 轴 + 联动 axisPointer + dataZoom）：
- * ① 比率折线：ROE / 净利率 / 毛利率（%，缺口断线不插值）
- * ② 利润柱状：营收 / 净利润 / 经营现金流（亿元）
- * ③ 资产负债折线：总资产 / 总负债 / 总债务（亿元，期末时点值，不随口径切换；
- *    总债务=短借+长借+应付债券，与年度选股 debt_ratio 分子同口径）
- * mode="single" 时 ①② 切换为单季口径（q_ 字段）。
- * X 轴使用真实披露日 ann_date；tooltip 同时显示所属季度。
- * source="express" 的点为前端叠加的最新业绩快报预览，tooltip 显式标注“快报”。
- */
 function QuarterlyFundamentalChartImpl({
   points,
   mode,
   focus,
   height = 560,
 }: QuarterlyFundamentalChartProps) {
+  const { C, axisBase, baseOption, tooltipBase } = useChartTheme();
   const chartRef = useRef<EChartsType | null>(null);
   const labels = points.map(disclosureDate);
   const single = mode === "single";
@@ -107,9 +95,9 @@ function QuarterlyFundamentalChartImpl({
     data,
     xAxisIndex: axisIndex,
     yAxisIndex: axisIndex,
-    connectNulls: false, // 数据缺口断线呈现（半年报时代/代理缺失段不造数）
+    connectNulls: false,
     showSymbol: false,
-    lineStyle: { color, width: 1.4, type: dashed ? ("dashed" as const) : ("solid" as const) },
+    lineStyle: { color, width: 1.6, type: dashed ? ("dashed" as const) : ("solid" as const) },
     itemStyle: { color },
   });
 
@@ -127,7 +115,7 @@ function QuarterlyFundamentalChartImpl({
     legend: {
       data: ["ROE", "净利率", "毛利率", "营收", "净利润", "经营现金流", "总资产", "总负债", "总债务"],
       top: 4,
-      textStyle: { color: C.muted, fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" },
+      textStyle: { color: C.muted, fontSize: 11 },
       itemWidth: 16,
       itemHeight: 3,
     },
@@ -138,16 +126,15 @@ function QuarterlyFundamentalChartImpl({
       formatter: (params: unknown) => {
         const arr = (Array.isArray(params) ? params : [params]) as TooltipParam[];
         const point = points[arr[0]?.dataIndex ?? -1];
-        const head = point ? `${disclosureDate(point)} · ${reportPeriod(point)}` : "";
+        const head = point ? `<div style="font-weight:600;margin-bottom:4px">${disclosureDate(point)} · ${reportPeriod(point)}</div>` : "";
         const lines = arr.map((p) => {
           const fmt = RATIO_SERIES.has(p.seriesName ?? "") ? fmtRatio : fmtYi;
-          return `${p.marker ?? ""}${p.seriesName}: ${fmt(p.value)}`;
+          return `${p.marker ?? ""}${p.seriesName}: <b>${fmt(p.value)}</b>`;
         });
         return [head, ...lines].join("<br/>");
       },
     },
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    // y 轴在右侧：右边距要装下刻度数字 + 轴名（左侧无轴，留小边即可）
     grid: [
       { left: 18, right: 64, top: 34, height: "22%" },
       { left: 18, right: 64, top: "38%", height: "22%" },
@@ -155,9 +142,9 @@ function QuarterlyFundamentalChartImpl({
     ],
     xAxis: [xAxis(0, false), xAxis(1, false), xAxis(2, true)],
     yAxis: [
-      { scale: true, gridIndex: 0, position: "right", name: "%", ...axisBase },
-      { scale: true, gridIndex: 1, position: "right", name: "亿元", ...axisBase },
-      { scale: true, gridIndex: 2, position: "right", name: "亿元", ...axisBase },
+      { scale: true, gridIndex: 0, position: "right", name: "%", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase },
+      { scale: true, gridIndex: 1, position: "right", name: "亿元", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase },
+      { scale: true, gridIndex: 2, position: "right", name: "亿元", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase },
     ],
     dataZoom: [
       { type: "inside", xAxisIndex: [0, 1, 2], start: zoomStart, end: zoomEnd },
@@ -169,7 +156,7 @@ function QuarterlyFundamentalChartImpl({
         bottom: 4,
         height: 16,
         borderColor: C.line,
-        fillerColor: "rgba(204,120,92,0.12)",
+        fillerColor: C.dataZoomFill,
         handleStyle: { color: C.clay },
         textStyle: { color: C.muted, fontSize: 10 },
       },
@@ -183,7 +170,7 @@ function QuarterlyFundamentalChartImpl({
       bar("经营现金流", cfo, C.amber, 1),
       line("总资产", totalAssets, C.amber, 2),
       line("总负债", totalLiab, C.muted, 2),
-      line("总债务", totalDebt, C.clayDark, 2),
+      line("总债务", totalDebt, C.up, 2),
     ],
   });
 
@@ -212,9 +199,8 @@ function QuarterlyFundamentalChartImpl({
 
     if (reducedMotion) {
       timers.push(window.setTimeout(highlight, 80));
-      timers.push(window.setTimeout(clearHighlight, 700));
+      timers.push(window.setTimeout(clearHighlight, 1200));
     } else {
-      // 等页面平滑滚动到季度图后再闪两次，效果与鼠标悬停同源。
       timers.push(window.setTimeout(highlight, 750));
       timers.push(window.setTimeout(clearHighlight, 1400));
       timers.push(window.setTimeout(highlight, 1850));
@@ -228,15 +214,17 @@ function QuarterlyFundamentalChartImpl({
   }, [focus?.requestId, focusIndex, zoomEnd, zoomStart]);
 
   return (
-    <ReactECharts
-      option={option}
-      style={{ height }}
-      notMerge
-      lazyUpdate
-      onChartReady={(chart: EChartsType) => {
-        chartRef.current = chart;
-      }}
-    />
+    <div role="img" aria-label={`季度基本面三联图（${single ? "单季" : "累计"}口径），包含盈利比率、利润现金流与资产负债`}>
+      <ReactECharts
+        option={option}
+        style={{ height }}
+        notMerge
+        lazyUpdate
+        onChartReady={(chart: EChartsType) => {
+          chartRef.current = chart;
+        }}
+      />
+    </div>
   );
 }
 

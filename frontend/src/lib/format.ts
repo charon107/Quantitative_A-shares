@@ -1,4 +1,4 @@
-// 数值格式化与涨跌语义辅助
+// 数值格式化与涨跌语义辅助（遵循 A股「红涨绿跌」及无障碍非纯色指示）
 
 export const fmtPrice = (v: number | null | undefined) =>
   v == null ? "—" : v.toFixed(2);
@@ -31,7 +31,7 @@ export const fmtMoney = (v: number | null | undefined) =>
     ? "—"
     : v.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// 涨跌色：>0 绿（A股 dashboard 沿用绿涨红跌语义），<0 红，=0 中性
+// 涨跌色：>0 红（up），<0 绿（down），=0 中性
 export const signClass = (v: number | null | undefined) =>
   v == null || v === 0 ? "text-muted" : v > 0 ? "text-up" : "text-down";
 

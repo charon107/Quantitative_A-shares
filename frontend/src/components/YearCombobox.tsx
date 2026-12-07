@@ -17,12 +17,10 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 选中值变化（默认选中最新年 / 用户提交）时同步输入显示
   useEffect(() => {
     if (value != null) setInput(String(value));
   }, [value]);
 
-  // 点击外部：关闭并把未提交的无效输入恢复为当前值
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
@@ -34,8 +32,7 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
     return () => document.removeEventListener("mousedown", onDoc);
   }, [value]);
 
-  const desc = [...years].sort((a, b) => b - a); // 倒序，最新在前
-  // 输入为空或恰为当前选中值时展示全部，方便换年；否则按前缀过滤
+  const desc = [...years].sort((a, b) => b - a);
   const showAll = input === "" || input === String(value);
   const filtered = showAll ? desc : desc.filter((y) => String(y).startsWith(input));
 
@@ -82,6 +79,7 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
         role="combobox"
         aria-expanded={open}
         aria-controls="year-listbox"
+        aria-label="选择或输入选股年份"
         value={input}
         onChange={(e) => {
           setInput(e.target.value.replace(/[^\d]/g, "").slice(0, 4));
@@ -91,7 +89,7 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         placeholder="选择或输入"
-        className="w-36 rounded-xl border border-line bg-panel py-2 pl-3 pr-9 text-sm text-ink placeholder:text-muted shadow-soft outline-none transition focus:border-clay focus:ring-2 focus:ring-clay/20"
+        className="nums min-h-[38px] w-36 rounded-xl border border-line bg-panel py-2 pl-3 pr-9 text-sm text-ink placeholder:text-muted shadow-soft outline-none transition focus:border-clay focus:ring-2 focus:ring-clay/20"
       />
       <button
         type="button"
@@ -101,7 +99,7 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
           inputRef.current?.focus();
         }}
         aria-label="展开年份列表"
-        className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted transition hover:text-ink"
+        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted transition hover:text-ink"
       >
         <svg
           className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
@@ -117,7 +115,7 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
         <ul
           id="year-listbox"
           role="listbox"
-          className="absolute z-20 mt-2 max-h-64 w-full overflow-auto rounded-xl border border-line bg-panel py-1 shadow-lift"
+          className="glass-surface absolute z-30 mt-2 max-h-64 w-full overflow-auto rounded-xl border border-line py-1 shadow-lift"
         >
           {filtered.map((y, idx) => {
             const selected = y === value;
@@ -128,9 +126,9 @@ export function YearCombobox({ years, value, onChange }: YearComboboxProps) {
                   type="button"
                   onMouseEnter={() => setActiveIdx(idx)}
                   onClick={() => commit(y)}
-                  className={`block w-full px-3 py-1.5 text-left text-sm transition ${
-                    active ? "bg-panel2" : ""
-                  } ${selected ? "font-medium text-clay" : "text-ink"}`}
+                  className={`nums block min-h-[36px] w-full px-3 py-1.5 text-left text-sm transition ${
+                    active ? "bg-panel2/80" : ""
+                  } ${selected ? "font-semibold text-clay" : "text-ink"}`}
                 >
                   {y}
                 </button>

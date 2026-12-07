@@ -75,7 +75,10 @@ export function EarningsPanel({ code }: { code: string }) {
                     <tr key={`${row.end_date}-${row.ann_date}`} className="border-b border-line/60">
                       <td className="px-3 py-2 nums">{row.end_date}</td>
                       <td className="px-3 py-2 nums text-xs text-muted">{row.ann_date}</td>
-                      <td className={`px-3 py-2 font-medium ${typeClass(row.type)}`}>{row.type ?? "—"}</td>
+                      <td className={`px-3 py-2 font-medium ${typeClass(row.type)}`}>
+                        {POSITIVE_TYPES.has(row.type ?? "") ? "▲ " : NEGATIVE_TYPES.has(row.type ?? "") ? "▼ " : ""}
+                        {row.type ?? "—"}
+                      </td>
                       <td className="px-3 py-2 text-right nums">
                         {fmtYiRange(row.net_profit_min, row.net_profit_max)}
                       </td>

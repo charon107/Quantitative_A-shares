@@ -54,7 +54,7 @@ function withExpressPreview(
     quarter,
     ann_date: latest.ann_date,
     source: "express",
-    roe: null, // diluted_roe 与正式 ROE 口径不同，不混填
+    roe: null,
     roe_dt: null,
     roa: null,
     netprofit_margin: safeDiv(latest.n_income, latest.revenue),
@@ -111,7 +111,7 @@ export function FundamentalPanel({
       </Card>
     );
   }
-  if (q.error || !q.data || q.data.points.length === 0) return null; // 无数据时静默隐藏
+  if (q.error || !q.data || q.data.points.length === 0) return null;
 
   const baseSubtitle =
     mode === "cum"
@@ -124,18 +124,27 @@ export function FundamentalPanel({
         title="季度基本面"
         subtitle={`${baseSubtitle}${hasExpressPreview ? " · 最新快报为预览点，正式财报披露后自动替换" : ""}`}
         right={
-          <div className="inline-flex rounded-lg border border-line bg-panel2 p-0.5">
-            {MODES.map((m) => (
-              <button
-                key={m.key}
-                onClick={() => setMode(m.key)}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                  mode === m.key ? "bg-panel text-clay shadow-soft" : "text-muted hover:text-ink"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
+          <div
+            role="tablist"
+            aria-label="基本面统计口径"
+            className="inline-flex rounded-xl border border-line bg-panel2 p-1"
+          >
+            {MODES.map((m) => {
+              const active = mode === m.key;
+              return (
+                <button
+                  key={m.key}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMode(m.key)}
+                  className={`min-h-[30px] rounded-lg px-3 py-1 text-xs font-medium transition active:scale-[0.98] ${
+                    active ? "bg-panel text-clay shadow-soft" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
           </div>
         }
       />

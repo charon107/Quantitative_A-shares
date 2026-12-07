@@ -1,11 +1,11 @@
 import ReactECharts from "echarts-for-react";
 import type { IndexPoint } from "../api/types";
-import { C, axisBase, baseOption, tooltipBase } from "../theme/echarts";
+import { useChartTheme } from "../theme/echarts";
 
 export interface SeriesConfig {
   name: string;
   points: IndexPoint[];
-  color: string;
+  color?: string;
 }
 
 export function IndexLineChart({
@@ -15,14 +15,15 @@ export function IndexLineChart({
   series: SeriesConfig[];
   height?: number;
 }) {
+  const { C, axisBase, baseOption, tooltipBase } = useChartTheme();
   if (!series.length) return null;
 
-  const longest = series.reduce((a, b) =>
-    a.points.length >= b.points.length ? a : b,
-  );
+  const palette = [C.clay, C.blue, C.amber];
+  const longest = series.reduce((a, b) => (a.points.length >= b.points.length ? a : b));
   const dates = longest.points.map((p) => p.date);
 
-  const seriesDefs = series.map((s) => {
+  const seriesDefs = series.map((s, idx) => {
+    const color = s.color ?? palette[idx % palette.length];
     const valMap = new Map(s.points.map((p) => [p.date, +(p.value! * 100).toFixed(2)]));
     const data = dates.map((d) => valMap.get(d) ?? null);
 
@@ -32,8 +33,25 @@ export function IndexLineChart({
       data,
       smooth: true,
       showSymbol: false,
-      lineStyle: { color: s.color, width: 2 },
-      itemStyle: { color: s.color },
+      lineStyle: { color, width: 2 },
+      itemStyle: { color },
+      ...(idx === 0
+        ? {
+            areaStyle: {
+              color: {
+                type: "linear" as const,
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: `${color}24` },
+                  { offset: 1, color: `${color}00` },
+                ],
+              },
+            },
+          }
+        : {}),
     };
   });
 
@@ -43,7 +61,7 @@ export function IndexLineChart({
       .filter((s) => s.value != null)
       .map(
         (s) =>
-          `<div style="display:flex;justify-content:space-between;gap:22px"><span style="color:${C.muted}">${s.seriesName}</span><b>${s.value}%</b></div>`,
+          `<div style="display:flex;justify-content:space-between;gap:22px"><span style="color:${C.muted}">${s.seriesName}</span><b style="font-variant-numeric:tabular-nums">${s.value}%</b></div>`,
       )
       .join("");
     return `<div style="font-weight:600;margin-bottom:4px">${dates[i]}</div>${rows}`;
@@ -54,10 +72,10 @@ export function IndexLineChart({
       data: seriesDefs.map((s) => s.name),
       top: 0,
       textStyle: { color: C.muted, fontSize: 11 },
-      itemWidth: 24,
+      itemWidth: 20,
       itemHeight: 2,
     },
-    grid: { left: 52, right: 18, top: 30, bottom: 28 },
+    grid: { left: 52, right: 18, top: 32, bottom: 28 },
     tooltip: {
       trigger: "axis",
       ...tooltipBase,
@@ -72,5 +90,11 @@ export function IndexLineChart({
     series: seriesDefs,
   });
 
-  return <ReactECharts option={option} style={{ height }} notMerge lazyUpdate />;
+  const rangeLabel = dates.length ? `${dates[0]} 至 ${dates[dates.length - 1]}` : "暂无数据";
+
+  return (
+    <div role="img" aria-label={`指数走势折线图，包含${series.map((s) => s.name).join("与")}，区间 ${rangeLabel}`}>
+      <ReactECharts option={option} style={{ height }} notMerge lazyUpdate />
+    </div>
+  );
 }

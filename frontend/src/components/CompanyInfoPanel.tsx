@@ -70,8 +70,11 @@ export function CompanyInfoPanel({ code }: { code: string }) {
               {c.introduction}
             </p>
             {c.introduction.length > 120 && (
-              <button onClick={() => setShowFull((v) => !v)} className="mt-1 text-xs text-clay hover:underline">
-                {showFull ? "收起" : "展开全文"}
+              <button
+                onClick={() => setShowFull((v) => !v)}
+                className="mt-1.5 inline-flex min-h-[32px] items-center text-xs font-medium text-clay hover:underline"
+              >
+                {showFull ? "收起简介" : "展开全文"}
               </button>
             )}
           </div>

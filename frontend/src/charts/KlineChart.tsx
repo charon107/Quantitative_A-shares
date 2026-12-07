@@ -3,7 +3,7 @@ import ReactECharts from "echarts-for-react";
 import type { EChartsOption, EChartsType } from "echarts";
 import type { KlinePoint } from "../api/types";
 import { computeRangeStats, type RangeStats } from "../lib/rangeStats";
-import { C, MA_COLORS, axisBase, baseOption, tooltipBase } from "../theme/echarts";
+import { useChartTheme } from "../theme/echarts";
 
 interface Focus {
   start: string;
@@ -34,6 +34,7 @@ function KlineChartImpl({
   /** 财报公布日（年报+季报）：在对应交易日画竖向虚线（同基本面选股）。 */
   pubDates?: string[];
 }) {
+  const { C, MA_COLORS, axisBase, baseOption, tooltipBase } = useChartTheme();
   const chartRef = useRef<EChartsType | null>(null);
 
   // 切换「区间统计」模式：开 -> 启用 lineX 框选；关 -> 清除并退出
@@ -49,8 +50,6 @@ function KlineChartImpl({
   }, [rangeMode]);
 
   const dates = points.map((p) => p.date);
-  // 财报公布日常落在周末/节假日/停牌，对齐到公布后首个交易日再去重
-  // （ECharts 类目轴 markLine 的 xAxis 必须是精确类目，否则静默丢弃）。
   const pubDatesByTradingDay = new Map<string, string[]>();
   for (const disclosureDate of pubDates) {
     const tradingDay = firstTradingDayOnOrAfter(disclosureDate, dates);
@@ -66,9 +65,9 @@ function KlineChartImpl({
     disclosureDates: disclosures,
     lineStyle: { color: C.muted, type: "dashed" as const, width: 1 },
   }));
-  const candles = points.map((p) => [p.open, p.close, p.low, p.high]); // [open, close, low, high]
+  const candles = points.map((p) => [p.open, p.close, p.low, p.high]);
   const vols = points.map((p) => ({
-    value: p.volume == null ? 0 : p.volume / 1e4, // 万手
+    value: p.volume == null ? 0 : p.volume / 1e4,
     itemStyle: { color: (p.close ?? 0) >= (p.open ?? 0) ? `${C.up}99` : `${C.down}99` },
   }));
 
@@ -78,11 +77,10 @@ function KlineChartImpl({
     data: points.map((p) => p[`MA${w}` as keyof KlinePoint] as number | null),
     smooth: true,
     showSymbol: false,
-    lineStyle: { color: MA_COLORS[i], width: 2 },
+    lineStyle: { color: MA_COLORS[i], width: 1.8 },
     itemStyle: { color: MA_COLORS[i] },
   }));
 
-  // 默认看近端；传入 focus 时缩放到对应区间并高亮
   let zoomStart = 60;
   let zoomEnd = 100;
   let markArea: Record<string, unknown> | undefined;
@@ -104,7 +102,7 @@ function KlineChartImpl({
       zoomEnd = (hi / denom) * 100;
       markArea = {
         silent: true,
-        itemStyle: { color: "rgba(204,120,92,0.12)" },
+        itemStyle: { color: C.markAreaFill },
         data: [[{ xAxis: dates[i0] }, { xAxis: dates[i1] }]],
       };
     }
@@ -113,7 +111,7 @@ function KlineChartImpl({
   const sign = (v: number | null | undefined) => (v == null || v === 0 ? C.muted : v > 0 ? C.up : C.down);
   const f2 = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(2));
   const row = (label: string, val: string, color?: string) =>
-    `<div style="display:flex;justify-content:space-between;gap:22px"><span style="color:${C.muted}">${label}</span><b style="color:${color ?? C.ink}">${val}</b></div>`;
+    `<div style="display:flex;justify-content:space-between;gap:22px"><span style="color:${C.muted}">${label}</span><b style="color:${color ?? C.ink};font-variant-numeric:tabular-nums">${val}</b></div>`;
 
   const formatKlineTooltip = (i: number, disclosures: string[] = [], showClickHint = false) => {
     const p = points[i];
@@ -122,7 +120,7 @@ function KlineChartImpl({
     const lines = [
       ...(disclosures.length
         ? [
-            `<div style="color:${C.up};font-weight:700;margin-bottom:5px">财报披露日：${disclosures.join("、")}</div>`,
+            `<div style="color:${C.clay};font-weight:700;margin-bottom:5px">财报披露日：${disclosures.join("、")}</div>`,
           ]
         : []),
       `<div style="font-weight:600;margin-bottom:4px">${p.date}</div>`,
@@ -157,7 +155,7 @@ function KlineChartImpl({
     legend: {
       data: ["MA5", "MA10", "MA20", "MA60"],
       top: 4,
-      textStyle: { color: C.muted, fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" },
+      textStyle: { color: C.muted, fontSize: 11 },
       itemWidth: 16,
       itemHeight: 3,
     },
@@ -168,7 +166,6 @@ function KlineChartImpl({
       formatter: tooltipFormatter,
     },
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    // 区间框选（lineX，仅作用于 K线网格）
     brush: {
       xAxisIndex: 0,
       brushType: "lineX",
@@ -177,10 +174,9 @@ function KlineChartImpl({
       throttleDelay: 150,
       transformable: false,
       removeOnClick: true,
-      brushStyle: { borderColor: C.clay, borderWidth: 1, color: "rgba(204,120,92,0.10)" },
+      brushStyle: { borderColor: C.clay, borderWidth: 1, color: C.dataZoomFill },
     },
     grid: [
-      // 两个 y 轴都在右侧,右留白要够放价格/量刻度数字,左侧无标签可收窄
       { left: 44, right: 56, top: 36, height: "62%" },
       { left: 44, right: 56, top: "74%", height: "16%" },
     ],
@@ -202,7 +198,7 @@ function KlineChartImpl({
         bottom: 6,
         height: 16,
         borderColor: C.line,
-        fillerColor: "rgba(204,120,92,0.12)",
+        fillerColor: C.dataZoomFill,
         handleStyle: { color: C.clay },
         dataBackground: { lineStyle: { color: C.line }, areaStyle: { color: C.grid } },
         textStyle: { color: C.muted, fontSize: 10 },
@@ -278,20 +274,28 @@ function KlineChartImpl({
     if (disclosures.length) onDisclosureClick(disclosures);
   };
 
+  const rangeLabel = dates.length ? `${dates[0]} 至 ${dates[dates.length - 1]}` : "暂无数据";
+
   return (
-    <ReactECharts
-      option={option}
-      style={{ height }}
-      notMerge
-      lazyUpdate
-      onChartReady={(inst: EChartsType) => {
-        chartRef.current = inst;
-        if (rangeMode) {
-          inst.dispatchAction({ type: "takeGlobalCursor", key: "brush", brushOption: { brushType: "lineX", brushMode: "single" } });
-        }
-      }}
-      onEvents={{ brushEnd: handleBrushEnd, click: handleClick }}
-    />
+    <div
+      role="img"
+      aria-label={`前复权日线 K 线图，包含 MA5、MA10、MA20、MA60 均线与成交量，区间 ${rangeLabel}`}
+      className="h-full"
+    >
+      <ReactECharts
+        option={option}
+        style={{ height }}
+        notMerge
+        lazyUpdate
+        onChartReady={(inst: EChartsType) => {
+          chartRef.current = inst;
+          if (rangeMode) {
+            inst.dispatchAction({ type: "takeGlobalCursor", key: "brush", brushOption: { brushType: "lineX", brushMode: "single" } });
+          }
+        }}
+        onEvents={{ brushEnd: handleBrushEnd, click: handleClick }}
+      />
+    </div>
   );
 }
 

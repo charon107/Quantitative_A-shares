@@ -2,14 +2,13 @@ import { memo } from "react";
 import ReactECharts from "echarts-for-react";
 import type { EChartsOption } from "echarts";
 import type { ValuationPoint } from "../api/types";
-import { C, axisBase, baseOption, tooltipBase } from "../theme/echarts";
+import { useChartTheme } from "../theme/echarts";
 
 interface ValuationChartProps {
   points: ValuationPoint[];
   height?: number | string;
 }
 
-// 默认缩放到最近 ~3 年（约 750 个交易日）
 const DEFAULT_DAYS = 750;
 
 interface TooltipParam {
@@ -26,25 +25,21 @@ const FMT_BY_SERIES: Record<string, (v: number) => string> = {
   "股息率(TTM)": (v) => `${v.toFixed(2)}%`,
 };
 
-/**
- * 估值双联图（共享 X 轴）：
- * ① PE(TTM) 左轴 + PB 右轴
- * ② 总市值（亿元）左轴 + 股息率TTM（%）右轴
- */
 function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
+  const { C, axisBase, baseOption, tooltipBase } = useChartTheme();
   const dates = points.map((p) => p.date);
   const zoomStart = Math.max(0, ((dates.length - DEFAULT_DAYS) / Math.max(dates.length, 1)) * 100);
 
   const peTtm = points.map((p) => p.pe_ttm);
   const pb = points.map((p) => p.pb);
-  const totalMv = points.map((p) => (p.total_mv == null ? null : p.total_mv / 1e4)); // 万元 -> 亿
+  const totalMv = points.map((p) => (p.total_mv == null ? null : p.total_mv / 1e4));
   const dvTtm = points.map((p) => p.dv_ttm);
 
   const option: EChartsOption = baseOption({
     legend: {
       data: ["PE(TTM)", "PB", "总市值", "股息率(TTM)"],
       top: 4,
-      textStyle: { color: C.muted, fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" },
+      textStyle: { color: C.muted, fontSize: 11 },
       itemWidth: 16,
       itemHeight: 3,
     },
@@ -54,11 +49,11 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
       ...tooltipBase,
       formatter: (params: unknown) => {
         const arr = (Array.isArray(params) ? params : [params]) as TooltipParam[];
-        const head = arr[0]?.axisValueLabel ?? "";
+        const head = arr[0]?.axisValueLabel ? `<div style="font-weight:600;margin-bottom:4px">${arr[0].axisValueLabel}</div>` : "";
         const lines = arr.map((p) => {
           const fmt = FMT_BY_SERIES[p.seriesName ?? ""];
           const text = typeof p.value === "number" && fmt ? fmt(p.value) : "—";
-          return `${p.marker ?? ""}${p.seriesName}: ${text}`;
+          return `${p.marker ?? ""}${p.seriesName}: <b>${text}</b>`;
         });
         return [head, ...lines].join("<br/>");
       },
@@ -73,10 +68,10 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
       { type: "category", data: dates, gridIndex: 1, ...axisBase, boundaryGap: false },
     ],
     yAxis: [
-      { scale: true, gridIndex: 0, position: "left", name: "PE", ...axisBase },
-      { scale: true, gridIndex: 0, position: "right", name: "PB", ...axisBase, splitLine: { show: false } },
-      { scale: true, gridIndex: 1, position: "left", name: "亿元", ...axisBase },
-      { scale: true, gridIndex: 1, position: "right", name: "%", ...axisBase, splitLine: { show: false } },
+      { scale: true, gridIndex: 0, position: "left", name: "PE", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase },
+      { scale: true, gridIndex: 0, position: "right", name: "PB", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase, splitLine: { show: false } },
+      { scale: true, gridIndex: 1, position: "left", name: "亿元", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase },
+      { scale: true, gridIndex: 1, position: "right", name: "%", nameTextStyle: { color: C.muted, fontSize: 11 }, ...axisBase, splitLine: { show: false } },
     ],
     dataZoom: [
       { type: "inside", xAxisIndex: [0, 1], start: zoomStart, end: 100 },
@@ -88,7 +83,7 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
         bottom: 4,
         height: 16,
         borderColor: C.line,
-        fillerColor: "rgba(204,120,92,0.12)",
+        fillerColor: C.dataZoomFill,
         handleStyle: { color: C.clay },
         textStyle: { color: C.muted, fontSize: 10 },
       },
@@ -102,7 +97,7 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
         yAxisIndex: 0,
         connectNulls: false,
         showSymbol: false,
-        lineStyle: { color: C.clay, width: 1.4 },
+        lineStyle: { color: C.clay, width: 1.6 },
         itemStyle: { color: C.clay },
       },
       {
@@ -113,7 +108,7 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
         yAxisIndex: 1,
         connectNulls: false,
         showSymbol: false,
-        lineStyle: { color: C.blue, width: 1.4 },
+        lineStyle: { color: C.blue, width: 1.6 },
         itemStyle: { color: C.blue },
       },
       {
@@ -124,8 +119,8 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
         yAxisIndex: 2,
         connectNulls: false,
         showSymbol: false,
-        areaStyle: { color: "rgba(217,164,65,0.12)" },
-        lineStyle: { color: C.amber, width: 1.2 },
+        areaStyle: { color: `${C.amber}20` },
+        lineStyle: { color: C.amber, width: 1.4 },
         itemStyle: { color: C.amber },
       },
       {
@@ -136,13 +131,19 @@ function ValuationChartImpl({ points, height = 420 }: ValuationChartProps) {
         yAxisIndex: 3,
         connectNulls: false,
         showSymbol: false,
-        lineStyle: { color: C.down, width: 1.2, type: "dashed" },
+        lineStyle: { color: C.down, width: 1.4, type: "dashed" },
         itemStyle: { color: C.down },
       },
     ],
   });
 
-  return <ReactECharts option={option} style={{ height }} notMerge lazyUpdate />;
+  const rangeLabel = dates.length ? `${dates[0]} 至 ${dates[dates.length - 1]}` : "暂无数据";
+
+  return (
+    <div role="img" aria-label={`估值双联图，包含 PE(TTM)、PB、总市值与股息率(TTM)，区间 ${rangeLabel}`}>
+      <ReactECharts option={option} style={{ height }} notMerge lazyUpdate />
+    </div>
+  );
 }
 
 export const ValuationChart = memo(ValuationChartImpl);

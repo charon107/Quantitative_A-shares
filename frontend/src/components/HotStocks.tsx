@@ -1,8 +1,8 @@
 import { useHotStocks } from "../api/client";
 import type { HotStock } from "../api/types";
-import { Card } from "./Card";
+import { Card, CardHeader } from "./Card";
 import { ErrorState, Loading } from "./States";
-import { fmtPct, fmtPrice, signClass } from "../lib/format";
+import { fmtPct, fmtPrice, signArrow, signClass } from "../lib/format";
 
 function parseConcepts(s: string | null): string[] {
   if (!s) return [];
@@ -21,29 +21,35 @@ function fmtHot(v: number | null): string {
 
 function HotRow({ h, onPick }: { h: HotStock; onPick: (code: string) => void }) {
   const concepts = parseConcepts(h.concept).slice(0, 2);
+  const arrow = signArrow(h.pct_change);
   return (
     <button
       onClick={() => onPick(h.code)}
-      className="grid w-full grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-3 py-2 text-left transition hover:bg-panel2"
+      className="grid min-h-[54px] w-full grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-panel2/80 active:scale-[0.995]"
     >
       <span className="nums text-center text-sm font-semibold text-clay">{h.rank_no ?? "·"}</span>
       <div className="min-w-0">
         <div className="flex items-baseline gap-2">
           <span className="truncate font-medium text-ink">{h.code_name ?? h.code}</span>
-          <span className="nums shrink-0 text-[11px] text-muted">{h.code}</span>
+          <span className="nums shrink-0 text-xs text-muted">{h.code}</span>
         </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1">
-          {concepts.map((c) => (
-            <span key={c} className="rounded bg-panel2 px-1.5 py-0.5 text-[10px] text-muted">
-              {c}
-            </span>
-          ))}
-          {h.rank_reason && <span className="truncate text-[10px] text-clay/70">{h.rank_reason}</span>}
-        </div>
+        {(concepts.length > 0 || h.rank_reason) && (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {concepts.map((c) => (
+              <span key={c} className="rounded-md bg-panel2 px-2 py-0.5 text-xs text-muted">
+                {c}
+              </span>
+            ))}
+            {h.rank_reason && <span className="truncate text-xs text-muted">{h.rank_reason}</span>}
+          </div>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-4">
         <span className="nums w-16 text-right text-sm text-ink">{fmtPrice(h.current_price)}</span>
-        <span className={`nums w-16 text-right text-sm ${signClass(h.pct_change)}`}>{fmtPct(h.pct_change)}</span>
+        <span className={`nums flex w-20 items-center justify-end gap-0.5 text-sm font-medium ${signClass(h.pct_change)}`}>
+          {arrow && <span aria-hidden className="text-[11px]">{arrow}</span>}
+          <span>{fmtPct(h.pct_change)}</span>
+        </span>
         <span className="nums hidden w-16 text-right text-xs text-muted sm:block" title="同花顺热度值">
           {fmtHot(h.hot)}
         </span>
@@ -59,18 +65,16 @@ export function HotStocks({ onPick }: { onPick: (code: string) => void }) {
   const date = rows[0]?.trade_date;
 
   return (
-    <div>
-      <p className="mb-3 text-sm text-muted">
-        输入代码或名称搜索个股，或点击下方<span className="text-clay">人气榜</span>直接查看 K 线。
+    <div className="space-y-3">
+      <p className="text-sm text-muted">
+        在顶部搜索栏（<kbd className="rounded border border-line bg-panel px-1.5 py-0.5 text-xs">⌘K</kbd>）或下方搜索框输入代码/名称，或直接点选<span className="font-medium text-clay">同花顺人气榜</span>查看 K 线。
       </p>
       <Card>
-        <div className="flex items-baseline justify-between px-4 pt-4 pb-1">
-          <h3 className="text-sm font-semibold text-ink">同花顺人气榜</h3>
-          <span className="text-[11px] text-muted">
-            市场今日关注热度{date ? ` · 截至 ${date}` : ""}
-          </span>
-        </div>
-        <div className="px-2 pb-3">
+        <CardHeader
+          title="同花顺人气榜"
+          subtitle={`市场今日关注热度${date ? ` · 截至 ${date}` : ""}`}
+        />
+        <div className="divide-y divide-line/50 px-2 pb-3">
           {q.isLoading ? (
             <Loading />
           ) : q.error ? (

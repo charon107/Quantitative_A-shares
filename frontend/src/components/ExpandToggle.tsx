@@ -14,7 +14,7 @@ export function ExpandToggle({
     <div className="flex justify-center pt-3">
       <button
         onClick={onToggle}
-        className="rounded-lg border border-line bg-panel2 px-4 py-1.5 text-xs font-medium text-clay transition hover:border-clay/40 hover:bg-clay/5"
+        className="min-h-[36px] rounded-xl border border-line bg-panel2 px-4 py-1.5 text-xs font-medium text-clay transition hover:border-clay/50 hover:bg-clay/10 active:scale-[0.98]"
       >
         {expanded ? "收起" : `展开剩余 ${hiddenCount} 项`}
       </button>

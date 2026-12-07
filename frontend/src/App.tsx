@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Overview } from "./pages/Overview";
 import { StockQuery } from "./pages/StockQuery";
 import { Favorites } from "./pages/Favorites";
@@ -12,20 +12,86 @@ import { Login } from "./pages/Login";
 import { useStatus } from "./api/client";
 import { logout, tryRestoreSession, useAuthState } from "./api/auth";
 import { Loading } from "./components/States";
+import { SearchBox } from "./components/SearchBox";
+import { useFavorites } from "./lib/favorites";
+import { setTheme, useThemeMode } from "./lib/theme";
+import {
+  IconCalendar,
+  IconCandles,
+  IconClose,
+  IconFilter,
+  IconMenu,
+  IconMoon,
+  IconOverview,
+  IconPulse,
+  IconRankings,
+  IconSidebar,
+  IconStar,
+  IconStatus,
+  IconSun,
+  IconWallet,
+} from "./components/Icons";
 
-const PAGES = [
-  { key: "overview", label: "大盘概览" },
-  { key: "stock", label: "个股查询" },
-  { key: "favorites", label: "我的收藏" },
-  { key: "earnings", label: "财报日历" },
-  { key: "rankings", label: "排行榜" },
-  { key: "screening", label: "基本面选股" },
-  { key: "maDuration", label: "多头时长" },
-  { key: "paper", label: "模拟盘" },
-  { key: "status", label: "数据状态" },
-] as const;
+type PageKey =
+  | "overview"
+  | "stock"
+  | "favorites"
+  | "earnings"
+  | "rankings"
+  | "screening"
+  | "maDuration"
+  | "paper"
+  | "status";
 
-type PageKey = (typeof PAGES)[number]["key"];
+interface NavItem {
+  key: PageKey;
+  label: string;
+  shortLabel: string;
+  icon: (props: { size?: number }) => ReactNode;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "市场行情",
+    items: [
+      { key: "overview", label: "大盘概览", shortLabel: "概览", icon: (p) => <IconOverview {...p} /> },
+      { key: "rankings", label: "排行榜", shortLabel: "排行", icon: (p) => <IconRankings {...p} /> },
+      { key: "earnings", label: "财报日历", shortLabel: "财报", icon: (p) => <IconCalendar {...p} /> },
+    ],
+  },
+  {
+    title: "个股研究",
+    items: [
+      { key: "stock", label: "个股查询", shortLabel: "个股", icon: (p) => <IconCandles {...p} /> },
+      { key: "favorites", label: "我的收藏", shortLabel: "收藏", icon: (p) => <IconStar {...p} /> },
+    ],
+  },
+  {
+    title: "量化策略",
+    items: [
+      { key: "screening", label: "基本面选股", shortLabel: "选股", icon: (p) => <IconFilter {...p} /> },
+      { key: "maDuration", label: "多头时长", shortLabel: "时长", icon: (p) => <IconPulse {...p} /> },
+    ],
+  },
+  {
+    title: "交易与系统",
+    items: [
+      { key: "paper", label: "模拟盘", shortLabel: "模拟盘", icon: (p) => <IconWallet {...p} /> },
+      { key: "status", label: "数据状态", shortLabel: "状态", icon: (p) => <IconStatus {...p} /> },
+    ],
+  },
+];
+
+const ALL_PAGES = NAV_GROUPS.flatMap((g) => g.items);
+
+// 移动端底栏保留 5 个高频一级入口（tab-bars.md › Best practices: 避免超过 5 个导致溢出）
+const MOBILE_TAB_KEYS: PageKey[] = ["overview", "stock", "earnings", "screening", "paper"];
+const MOBILE_TABS = MOBILE_TAB_KEYS.map((k) => ALL_PAGES.find((p) => p.key === k)!);
 
 interface Focus {
   start: string;
@@ -34,6 +100,8 @@ interface Focus {
 
 export default function App() {
   const [page, setPage] = useState<PageKey>("overview");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [queryCode, setQueryCode] = useState<string | null>(null);
   const [queryFocus, setQueryFocus] = useState<Focus | null>(null);
   const [queryFrom, setQueryFrom] = useState<PageKey | null>(null);
@@ -41,112 +109,319 @@ export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
   const status = useStatus();
   const loggedIn = useAuthState();
+  const { favorites } = useFavorites();
+  const theme = useThemeMode();
 
-  // 启动时静默尝试恢复会话：HttpOnly Refresh Cookie 换 Access Token（§7.11 + session-cache）
+  // 启动时静默尝试恢复会话：HttpOnly Refresh Cookie 换 Access Token
   useEffect(() => {
     tryRestoreSession().finally(() => setSessionReady(true));
   }, []);
 
-  // 从排行榜 / 多头时长 / 当日明细点击公司名 -> 跳转个股查询并载入该股
-  // focus：可选的 K线聚焦区间；from：可选的来源页（用于返回键）
+  // 移动端菜单抽屉支持 Escape 关闭
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileMenuOpen]);
+
+  const navigate = (next: PageKey) => {
+    setPage(next);
+    setMobileMenuOpen(false);
+  };
+
+  // 跳转个股查询并载入该股（支持来源页返回键 & 聚焦区间）
   const openStock = (code: string, focus?: Focus | null, from?: PageKey) => {
     setQueryCode(code);
     setQueryFocus(focus ?? null);
     setQueryFrom(from ?? null);
     setPage("stock");
+    setMobileMenuOpen(false);
   };
 
-  // 多头时长 → 个股查询：携带 pick（持续天数），返回时可还原排行表
   const openStockFromMaDuration = (code: string, focus: { start: string; end: string }, pick: number) => {
     setMaDurationPick(pick);
     openStock(code, focus, "maDuration");
   };
 
+  const currentPageMeta = ALL_PAGES.find((p) => p.key === page)!;
+
+  const renderSidebarNav = (onSelect: (k: PageKey) => void) => (
+    <nav aria-label="主导航" className="space-y-5">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.title}>
+          <div className="mb-1.5 px-3 text-xs font-medium text-muted">{group.title}</div>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              const active = page === item.key;
+              return (
+                <li key={item.key}>
+                  <button
+                    onClick={() => onSelect(item.key)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex min-h-[38px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.99] ${
+                      active
+                        ? "bg-clay/12 text-clay"
+                        : "text-ink/85 hover:bg-panel2/80 hover:text-ink"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <span className={active ? "text-clay" : "text-muted"}>{item.icon({ size: 17 })}</span>
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.key === "favorites" && favorites.length > 0 && (
+                      <span className="nums rounded-full bg-panel2 px-2 py-0.5 text-xs text-muted">
+                        {favorites.length}
+                      </span>
+                    )}
+                    {item.key === "paper" && loggedIn && (
+                      <span
+                        className="h-2 w-2 rounded-full bg-clay"
+                        title="已登录模拟盘"
+                        aria-label="已登录"
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
   return (
-    <div className="min-h-screen bg-cream">
-      <header className="sticky top-0 z-30 border-b border-line bg-cream/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="flex items-center gap-2.5">
+    <div className="flex min-h-screen bg-cream text-ink">
+      {/* 桌面端可折叠侧边栏（sidebars.md / layout.md） */}
+      {sidebarOpen && (
+        <aside className="glass-bar sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r lg:flex">
+          <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-clay to-clayDark shadow-soft ring-1 ring-clayDark/20"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accentFill text-white shadow-soft"
               aria-hidden
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeLinecap="round">
-                <line x1="8" y1="3.5" x2="8" y2="20.5" strokeWidth="1.8" />
-                <rect x="5.4" y="7" width="5.2" height="8" rx="1.3" fill="#fff" />
-                <line x1="16" y1="5.5" x2="16" y2="18.5" strokeWidth="1.8" />
-                <rect x="13.4" y="9.5" width="5.2" height="6" rx="1.3" fill="#fff" />
-              </svg>
+              <IconCandles size={17} />
             </span>
-            <div className="flex flex-col leading-none">
-              <h1 className="text-[1.35rem] font-semibold tracking-tight text-ink">A股股价看板</h1>
-              <span className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-clay/80">
-                A-SHARE DASHBOARD
-              </span>
+            <div className="min-w-0">
+              <div className="truncate text-[15px] font-semibold tracking-tight text-ink">
+                A股股价看板
+              </div>
+              <div className="text-xs text-muted">量化研究终端</div>
             </div>
           </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+            {renderSidebarNav(navigate)}
+          </div>
           {status.data?.latest_date && (
-            <span className="nums text-xs text-muted">
-              数据更新至 {status.data.latest_date} · {status.data.n_codes} 只
-            </span>
-          )}
-          {loggedIn && (
-            <button
-              onClick={() => void logout()}
-              className="text-xs font-medium text-muted transition hover:text-clay"
-            >
-              退出登录
-            </button>
-          )}
-        </div>
-        <nav className="mx-auto max-w-6xl px-5">
-          <div className="flex gap-1 overflow-x-auto">
-            {PAGES.map((p) => (
+            <div className="border-t border-line/70 px-4 py-3">
               <button
-                key={p.key}
-                onClick={() => setPage(p.key)}
-                className={`relative whitespace-nowrap px-3 py-2.5 text-sm font-medium transition ${
-                  page === p.key ? "text-clay" : "text-muted hover:text-ink"
+                onClick={() => navigate("status")}
+                className="flex w-full items-center justify-between rounded-lg py-1 text-left text-xs text-muted transition hover:text-clay"
+              >
+                <span>更新至 {status.data.latest_date}</span>
+                <span className="nums">{status.data.n_codes} 只</span>
+              </button>
+            </div>
+          )}
+        </aside>
+      )}
+
+      {/* 右侧主工作区 */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* 顶部 Liquid Glass 浮动工具栏 */}
+        <header className="glass-bar sticky top-0 z-30 border-b">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {/* 桌面端：收起/展开侧边栏按钮 */}
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((v) => !v)}
+                aria-label={sidebarOpen ? "收起侧边栏" : "展开侧边栏"}
+                title={sidebarOpen ? "收起侧边栏" : "展开侧边栏"}
+                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-panel2 hover:text-ink lg:flex"
+              >
+                <IconSidebar size={18} />
+              </button>
+              {/* 移动端：打开全部模块菜单 */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="打开导航菜单"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-panel2 lg:hidden"
+              >
+                <IconMenu size={19} />
+              </button>
+              <h1 className="truncate text-base font-semibold tracking-tight text-ink sm:text-lg">
+                {currentPageMeta.label}
+              </h1>
+            </div>
+
+            {/* 顶部工具栏全局搜索 + 太阳/月亮外观切换 */}
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-2.5">
+              <SearchBox
+                compact
+                enableShortcut
+                placeholder="搜股票代码 / 名称"
+                onPick={(code) => openStock(code, null, page === "stock" ? (queryFrom ?? undefined) : page)}
+                className="min-w-0 flex-1 max-w-[168px] sm:max-w-xs"
+              />
+              <div
+                role="group"
+                aria-label="切换浅色或深色主题"
+                className="inline-flex shrink-0 items-center rounded-xl border border-line bg-panel2 p-0.5 shadow-soft"
+              >
+                <button
+                  type="button"
+                  onClick={() => setTheme("light")}
+                  aria-pressed={theme === "light"}
+                  aria-label="浅色主题"
+                  title="浅色主题"
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition active:scale-95 ${
+                    theme === "light"
+                      ? "bg-panel text-clay shadow-soft"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  <IconSun size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme("dark")}
+                  aria-pressed={theme === "dark"}
+                  aria-label="深色主题"
+                  title="深色主题"
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition active:scale-95 ${
+                    theme === "dark"
+                      ? "bg-panel text-clay shadow-soft"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  <IconMoon size={15} />
+                </button>
+              </div>
+              {status.data?.latest_date && (
+                <button
+                  onClick={() => navigate("status")}
+                  className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-line bg-panel px-2.5 py-1.5 text-xs text-muted transition hover:border-clay/50 hover:text-ink xl:inline-flex"
+                  title="查看数据状态"
+                >
+                  <span className="nums">{status.data.latest_date}</span>
+                  <span>·</span>
+                  <span className="nums">{status.data.n_codes} 只</span>
+                </button>
+              )}
+              {loggedIn && (
+                <button
+                  onClick={() => void logout()}
+                  className="min-h-[36px] shrink-0 rounded-xl border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition hover:border-clay/50 hover:text-ink"
+                >
+                  退出登录
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* 主内容区（移动端预留底部 Tab Bar 安全区） */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
+          {page === "overview" && <Overview onOpenStock={(code) => openStock(code, null, "overview")} />}
+          {page === "stock" && (
+            <StockQuery
+              key={`${queryCode ?? "none"}-${queryFocus?.start ?? ""}`}
+              initialCode={queryCode}
+              focus={queryFocus}
+              onPickCode={(code) => {
+                setQueryCode(code);
+                setQueryFocus(null);
+              }}
+              onBack={queryFrom && queryFrom !== "stock" ? () => navigate(queryFrom) : undefined}
+              backLabel={`返回${ALL_PAGES.find((p) => p.key === queryFrom)?.label ?? ""}`}
+            />
+          )}
+          {page === "favorites" && (
+            <Favorites onOpenStock={(code) => openStock(code, null, "favorites")} />
+          )}
+          {page === "earnings" && (
+            <EarningsCalendar onOpenStock={(code) => openStock(code, null, "earnings")} />
+          )}
+          {page === "rankings" && <Rankings onOpenStock={(code) => openStock(code, null, "rankings")} />}
+          {page === "screening" && <Screening onOpenStock={(code) => openStock(code, null, "screening")} />}
+          {page === "maDuration" && (
+            <MaDuration
+              initialPick={maDurationPick}
+              onClearPick={() => setMaDurationPick(null)}
+              onOpenStock={openStockFromMaDuration}
+            />
+          )}
+          {page === "paper" && !sessionReady && <Loading label="恢复会话…" />}
+          {page === "paper" && sessionReady && (loggedIn ? <PaperTrade /> : <Login />)}
+          {page === "status" && <Status />}
+        </main>
+      </div>
+
+      {/* 移动端底部 Liquid Glass Tab Bar（5 项核心导航，适配安全区） */}
+      <nav
+        aria-label="快捷导航"
+        className="glass-bar fixed inset-x-0 bottom-0 z-30 border-t lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid grid-cols-5">
+          {MOBILE_TABS.map((item) => {
+            const active = page === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => navigate(item.key)}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-xs font-medium transition ${
+                  active ? "text-clay" : "text-muted hover:text-ink"
                 }`}
               >
-                {p.label}
-                {page === p.key && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-clay" />}
+                {item.icon({ size: 19 })}
+                <span>{item.shortLabel}</span>
               </button>
-            ))}
-          </div>
-        </nav>
-      </header>
+            );
+          })}
+        </div>
+      </nav>
 
-      <main className="mx-auto max-w-6xl px-5 py-7">
-        {page === "overview" && <Overview onOpenStock={openStock} />}
-        {page === "stock" && (
-          <StockQuery
-            key={`${queryCode ?? "none"}-${queryFocus?.start ?? ""}`}
-            initialCode={queryCode}
-            focus={queryFocus}
-            onBack={queryFrom ? () => setPage(queryFrom) : undefined}
-            backLabel={`返回${PAGES.find((p) => p.key === queryFrom)?.label ?? ""}`}
+      {/* 移动端全模块抽屉（访问 9 个完整分组入口） */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="全部功能导航">
+          <div
+            className="fixed inset-0 bg-black/40"
+            onClick={() => setMobileMenuOpen(false)}
           />
-        )}
-        {page === "favorites" && (
-          <Favorites onOpenStock={(code) => openStock(code, null, "favorites")} />
-        )}
-        {page === "earnings" && (
-          <EarningsCalendar onOpenStock={(code) => openStock(code, null, "earnings")} />
-        )}
-        {page === "rankings" && <Rankings onOpenStock={openStock} />}
-        {page === "screening" && <Screening onOpenStock={openStock} />}
-        {page === "maDuration" && (
-          <MaDuration
-            initialPick={maDurationPick}
-            onClearPick={() => setMaDurationPick(null)}
-            onOpenStock={openStockFromMaDuration}
-          />
-        )}
-        {page === "paper" && !sessionReady && <Loading label="恢复会话…" />}
-        {page === "paper" && sessionReady && (loggedIn ? <PaperTrade /> : <Login />)}
-        {page === "status" && <Status />}
-      </main>
+          <div className="glass-surface relative z-10 flex h-full w-72 max-w-[82vw] flex-col border-r p-4 shadow-lift">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accentFill text-white">
+                  <IconCandles size={17} />
+                </span>
+                <span className="text-base font-semibold text-ink">A股股价看板</span>
+              </div>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="关闭导航菜单"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:bg-panel2 hover:text-ink"
+              >
+                <IconClose size={18} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {renderSidebarNav(navigate)}
+            </div>
+            {status.data?.latest_date && (
+              <div className="mt-3 border-t border-line pt-3 text-xs text-muted">
+                更新至 {status.data.latest_date} · {status.data.n_codes} 只
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

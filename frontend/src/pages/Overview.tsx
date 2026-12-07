@@ -9,11 +9,12 @@ import { AdvanceDeclineChart } from "../charts/AdvanceDeclineChart";
 import { DayMoversPanel } from "../components/DayMoversPanel";
 import { fmtInt } from "../lib/format";
 import { useSliceByRange } from "../lib/useSliceByRange";
-import { C } from "../theme/echarts";
+import { useChartTheme } from "../theme/echarts";
 
 const START = "2025-01-01";
 
 export function Overview({ onOpenStock }: { onOpenStock: (code: string) => void }) {
+  const { C } = useChartTheme();
   const breadth = useBreadth();
   const ewi = useEqualWeightIndex(START);
   const shewi = useShanghaiEqualWeightIndex(START);
@@ -32,10 +33,12 @@ export function Overview({ onOpenStock }: { onOpenStock: (code: string) => void 
 
   return (
     <div className="space-y-6">
-      <section>
-        <div className="mb-3 flex items-end justify-between">
-          <h2 className="text-xl font-semibold">市场宽度</h2>
-          {b?.latest_date && <span className="nums text-sm text-muted">截至 {b.latest_date}</span>}
+      <section aria-labelledby="breadth-heading">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 id="breadth-heading" className="text-lg font-semibold text-ink">
+            市场宽度
+          </h2>
+          {b?.latest_date && <span className="nums text-xs text-muted">截至 {b.latest_date}</span>}
         </div>
         {breadth.isLoading ? (
           <Loading />
@@ -57,7 +60,7 @@ export function Overview({ onOpenStock }: { onOpenStock: (code: string) => void 
           subtitle="全市场等权 + 上证主板等权累计收益"
           right={<RangeTabs value={indexRange} onChange={setIndexRange} />}
         />
-        <div className="px-2 pb-2">
+        <div className="px-2 pb-3">
           {ewi.isLoading ? <Loading /> : ewi.error ? <div className="p-4"><ErrorState error={ewi.error} /></div> : (
             <IndexLineChart
               series={[
@@ -79,7 +82,7 @@ export function Overview({ onOpenStock }: { onOpenStock: (code: string) => void 
           }
           right={<RangeTabs value={adRange} onChange={setAdRange} />}
         />
-        <div className="px-2 pb-2">
+        <div className="px-2 pb-3">
           {series.isLoading ? <Loading /> : series.error ? <div className="p-4"><ErrorState error={series.error} /></div> : (
             <>
               <p className="px-3 pb-1 text-xs text-muted">点击柱子查看当天上涨 / 下跌个股明细</p>

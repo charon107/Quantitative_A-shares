@@ -11,18 +11,27 @@ export const rangeDays = (k: RangeKey) => RANGES.find((r) => r.key === k)!.days;
 
 export function RangeTabs({ value, onChange }: { value: RangeKey; onChange: (k: RangeKey) => void }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-panel2 p-0.5">
-      {RANGES.map((r) => (
-        <button
-          key={r.key}
-          onClick={() => onChange(r.key)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-            value === r.key ? "bg-panel text-clay shadow-soft" : "text-muted hover:text-ink"
-          }`}
-        >
-          {r.label}
-        </button>
-      ))}
+    <div
+      role="tablist"
+      aria-label="时间范围"
+      className="inline-flex rounded-xl border border-line bg-panel2 p-1"
+    >
+      {RANGES.map((r) => {
+        const active = value === r.key;
+        return (
+          <button
+            key={r.key}
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(r.key)}
+            className={`min-h-[30px] rounded-lg px-3 py-1 text-xs font-medium transition active:scale-[0.98] ${
+              active ? "bg-panel text-clay shadow-soft" : "text-muted hover:text-ink"
+            }`}
+          >
+            {r.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

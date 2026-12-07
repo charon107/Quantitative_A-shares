@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useStatus } from "../api/client";
 import { Card, CardHeader } from "../components/Card";
 import { KpiCard } from "../components/KpiCard";
+import { IconCheck } from "../components/Icons";
 import { ErrorState, Loading } from "../components/States";
 import { fmtInt } from "../lib/format";
 
@@ -21,15 +22,22 @@ export function Status() {
       </div>
 
       <Card>
-        <CardHeader title="运行状态" subtitle="数据源与缓存" />
+        <CardHeader title="运行状态" subtitle="数据源与缓存服务" />
         <div className="card-pad space-y-3 text-sm">
           <Row label="数据源" value="DuckDB（服务器本地）" />
           <Row
             label="Redis L2 缓存"
             value={
-              <span className={s.redis_available ? "text-up" : "text-muted"}>
-                {s.redis_available ? "● 已连接" : "○ 未启用（实时计算）"}
-              </span>
+              s.redis_available ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-clay/12 px-2.5 py-0.5 text-xs font-medium text-clay">
+                  <IconCheck size={13} />
+                  <span>已连接</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-panel2 px-2.5 py-0.5 text-xs font-medium text-muted">
+                  未启用（实时计算）
+                </span>
+              )
             }
           />
           <Row label="复权方式" value="前复权日线" />
@@ -42,7 +50,7 @@ export function Status() {
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-center justify-between border-b border-line/60 pb-2 last:border-0">
+    <div className="flex items-center justify-between border-b border-line/60 pb-2.5 last:border-0 last:pb-0">
       <span className="text-muted">{label}</span>
       <span className="font-medium text-ink">{value}</span>
     </div>
