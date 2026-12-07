@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <!-- 宋韵靛蓝底色渐变 -->
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#243B73" />
+      <stop offset="55%" stop-color="#192A56" />
+      <stop offset="100%" stop-color="#0F1A36" />
+    </linearGradient>
+    <!-- 顶部微光 -->
+    <radialGradient id="glow" cx="74%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#192A56" stop-opacity="0" />
+    </radialGradient>
+    <!-- 远山青雾渐变 -->
+    <linearGradient id="mist" x1="64" y1="54" x2="64" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.02" />
+    </linearGradient>
+    <!-- 潮澜主线渐变 -->
+    <linearGradient id="crest" x1="20" y1="86" x2="108" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1" />
+      <stop offset="48%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+    <!-- 朱砂印章红 -->
+    <linearGradient id="seal" x1="82" y1="26" x2="98" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F87171" />
+      <stop offset="100%" stop-color="#DC2626" />
+    </linearGradient>
+  </defs>
+
+  <!-- 满幅靛蓝底板 -->
+  <rect width="128" height="128" fill="url(#bg)" />
+  <rect width="128" height="128" fill="url(#glow)" />
+
+  <!-- 极淡远澜水纹填充（营造「观澜」层次感） -->
+  <path
+    d="M14 96 C 30 96, 38 74, 54 74 C 66 74, 72 86, 84 82 C 95 78, 102 60, 114 54 L 114 114 L 14 114 Z"
+    fill="url(#mist)"
+  />
+
+  <!-- 后景细浪线（柔和走势衬托） -->
+  <path
+    d="M18 96 C 32 95, 41 78, 55 78 C 66 78, 72 88, 84 84 C 95 80, 102 64, 112 58"
+    stroke="#93C5FD"
+    stroke-opacity="0.55"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+
+  <!-- 前景主澜峰线（山澜意象 + 上升趋势曲线） -->
+  <path
+    d="M18 82 C 30 82, 37 56, 51 56 C 63 56, 67 73, 79 69 C 90 65, 97 46, 110 42"
+    stroke="url(#crest)"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- 朱砂红日 / 东方印章点（象征 A 股红盘动量与留白点睛） -->
+  <circle cx="88" cy="34" r="9.5" fill="url(#seal)" />
+  <circle cx="85.5" cy="31.5" r="2.6" fill="#FEE2E2" fill-opacity="0.55" />
+
+  <!-- 细微内描边（提升精致度） -->
+  <rect x="1.5" y="1.5" width="125" height="125" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="3" />
+</svg>

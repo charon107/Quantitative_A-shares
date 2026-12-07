@@ -152,8 +152,10 @@ export default function App() {
     <nav aria-label="主导航" className="space-y-5">
       {NAV_GROUPS.map((group) => (
         <div key={group.title}>
-          <div className="mb-1.5 px-3 text-xs font-medium text-muted">{group.title}</div>
-          <ul className="space-y-0.5">
+          <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted/80">
+            {group.title}
+          </div>
+          <ul className="space-y-1">
             {group.items.map((item) => {
               const active = page === item.key;
               return (
@@ -161,24 +163,34 @@ export default function App() {
                   <button
                     onClick={() => onSelect(item.key)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-[38px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.99] ${
+                    className={`relative flex min-h-[38px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.99] ${
                       active
-                        ? "bg-clay/12 text-clay"
-                        : "text-ink/85 hover:bg-panel2/80 hover:text-ink"
+                        ? "bg-panel text-clay shadow-soft ring-1 ring-line/80"
+                        : "text-ink/80 hover:bg-panel/60 hover:text-ink"
                     }`}
                   >
+                    {active && (
+                      <span
+                        aria-hidden
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-clay"
+                      />
+                    )}
                     <span className="flex items-center gap-2.5 truncate">
                       <span className={active ? "text-clay" : "text-muted"}>{item.icon({ size: 17 })}</span>
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.key === "favorites" && favorites.length > 0 && (
-                      <span className="nums rounded-full bg-panel2 px-2 py-0.5 text-xs text-muted">
+                      <span
+                        className={`nums rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          active ? "bg-clay/12 text-clay" : "bg-panel2 text-muted"
+                        }`}
+                      >
                         {favorites.length}
                       </span>
                     )}
                     {item.key === "paper" && loggedIn && (
                       <span
-                        className="h-2 w-2 rounded-full bg-clay"
+                        className="h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20"
                         title="已登录模拟盘"
                         aria-label="已登录"
                       />
@@ -195,34 +207,40 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-cream text-ink">
-      {/* 桌面端可折叠侧边栏（sidebars.md：次级柔和底色 + 1px 细线分隔主画布） */}
+      {/* 桌面端可折叠侧边栏（次级柔和底色 + 1px 细线分隔主画布） */}
       {sidebarOpen && (
-        <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-panel2/70 lg:flex">
-          <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accentFill text-white shadow-soft"
-              aria-hidden
-            >
-              <IconCandles size={17} />
-            </span>
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-panel2/70 lg:flex">
+          <button
+            type="button"
+            onClick={() => navigate("overview")}
+            className="flex items-center gap-3 border-b border-line/70 px-4 py-4 text-left transition hover:bg-panel/50"
+          >
+            <img
+              src="/brand-logo.svg"
+              alt="观澜投研"
+              className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-soft ring-1 ring-black/10 dark:ring-white/10"
+            />
             <div className="min-w-0">
               <div className="truncate text-[15px] font-semibold tracking-tight text-ink">
-                A股股价看板
+                观澜投研
               </div>
-              <div className="text-xs text-muted">量化研究终端</div>
+              <div className="truncate text-[11px] text-muted">A股行情与模拟交易台</div>
             </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+          </button>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3.5">
             {renderSidebarNav(navigate)}
           </div>
           {status.data?.latest_date && (
-            <div className="border-t border-line/70 px-4 py-3">
+            <div className="border-t border-line/70 px-3 py-3">
               <button
                 onClick={() => navigate("status")}
-                className="flex w-full items-center justify-between rounded-lg py-1 text-left text-xs text-muted transition hover:text-clay"
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-muted transition hover:bg-panel/70 hover:text-ink"
               >
-                <span>更新至 {status.data.latest_date}</span>
-                <span className="nums">{status.data.n_codes} 只</span>
+                <span className="flex items-center gap-2 truncate">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                  <span className="nums truncate">{status.data.latest_date}</span>
+                </span>
+                <span className="nums shrink-0 font-medium text-ink/75">{status.data.n_codes} 只</span>
               </button>
             </div>
           )}
@@ -400,10 +418,15 @@ export default function App() {
           <div className="glass-surface relative z-10 flex h-full w-72 max-w-[82vw] flex-col border-r p-4 shadow-lift">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accentFill text-white">
-                  <IconCandles size={17} />
-                </span>
-                <span className="text-base font-semibold text-ink">A股股价看板</span>
+                <img
+                  src="/brand-logo.svg"
+                  alt="观澜投研"
+                  className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-soft ring-1 ring-black/10 dark:ring-white/10"
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-[15px] font-semibold tracking-tight text-ink">观澜投研</div>
+                  <div className="truncate text-[11px] text-muted">A股行情与模拟交易台</div>
+                </div>
               </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
