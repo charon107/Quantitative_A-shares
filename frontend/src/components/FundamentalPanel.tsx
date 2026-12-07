@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useEarnings, useQuarterlyFundamental } from "../api/client";
 import type { ExpressRow, QuarterlyFundamentalPoint } from "../api/types";
 import { Card, CardHeader } from "./Card";
-import { Loading } from "./States";
+import { Empty, Loading } from "./States";
 import { QuarterlyFundamentalChart } from "../charts/QuarterlyFundamentalChart";
 import type { FundamentalMode } from "../charts/QuarterlyFundamentalChart";
 
@@ -111,7 +111,14 @@ export function FundamentalPanel({
       </Card>
     );
   }
-  if (q.error || !q.data || q.data.points.length === 0) return null;
+  if (q.error || !q.data || q.data.points.length === 0) {
+    return (
+      <Card>
+        <CardHeader title="季度基本面" />
+        <Empty label="该股票暂无季度基本面数据" />
+      </Card>
+    );
+  }
 
   const baseSubtitle =
     mode === "cum"

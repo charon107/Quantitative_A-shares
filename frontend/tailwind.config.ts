@@ -38,10 +38,12 @@ export default {
         mono: [
           '"SF Mono"',
           '"IBM Plex Mono"',
+          '"PingFang SC"',
+          '"Noto Sans SC"',
           "ui-monospace",
           "SFMono-Regular",
           "Menlo",
-          "monospace",
+          "sans-serif",
         ],
       },
       boxShadow: {

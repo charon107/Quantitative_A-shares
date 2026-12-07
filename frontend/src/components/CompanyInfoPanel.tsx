@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useCompanyInfo } from "../api/client";
 import { Card, CardHeader } from "./Card";
+import { Empty, Loading } from "./States";
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
   if (value == null || value === "") return null;
@@ -27,7 +28,22 @@ export function CompanyInfoPanel({ code }: { code: string }) {
   const q = useCompanyInfo(code);
   const [showFull, setShowFull] = useState(false);
 
-  if (q.isLoading || q.error || !q.data) return null; // 无公司信息时静默隐藏
+  if (q.isLoading) {
+    return (
+      <Card>
+        <CardHeader title="公司档案" />
+        <Loading />
+      </Card>
+    );
+  }
+  if (q.error || !q.data) {
+    return (
+      <Card>
+        <CardHeader title="公司档案" />
+        <Empty label="该股票暂无公司档案信息" />
+      </Card>
+    );
+  }
   const c = q.data;
 
   return (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useEarnings } from "../api/client";
 import { Card, CardHeader } from "./Card";
-import { Loading } from "./States";
+import { Empty, Loading } from "./States";
 import { ExpandToggle } from "./ExpandToggle";
 
 const INITIAL_ROWS = 6;
@@ -44,10 +44,24 @@ export function EarningsPanel({ code }: { code: string }) {
       </Card>
     );
   }
-  if (q.error || !q.data) return null;
-  const forecasts = [...q.data.forecasts].reverse(); // 最近在前
+  if (q.error || !q.data) {
+    return (
+      <Card>
+        <CardHeader title="业绩动态" />
+        <Empty label="暂无业绩预告或业绩快报记录" />
+      </Card>
+    );
+  }
+  const forecasts = [...q.data.forecasts].reverse();
   const express = [...q.data.express].reverse();
-  if (forecasts.length === 0 && express.length === 0) return null; // 无数据时静默隐藏
+  if (forecasts.length === 0 && express.length === 0) {
+    return (
+      <Card>
+        <CardHeader title="业绩动态" />
+        <Empty label="暂无业绩预告或业绩快报记录" />
+      </Card>
+    );
+  }
 
   const fcShown = fcExpanded ? forecasts : forecasts.slice(0, INITIAL_ROWS);
   const exShown = exExpanded ? express : express.slice(0, INITIAL_ROWS);

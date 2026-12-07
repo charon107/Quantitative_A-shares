@@ -1,6 +1,6 @@
 import { useValuation } from "../api/client";
 import { Card, CardHeader } from "./Card";
-import { Loading } from "./States";
+import { Empty, Loading } from "./States";
 import { ValuationChart } from "../charts/ValuationChart";
 
 export function ValuationPanel({ code }: { code: string }) {
@@ -14,7 +14,14 @@ export function ValuationPanel({ code }: { code: string }) {
       </Card>
     );
   }
-  if (q.error || !q.data || q.data.points.length === 0) return null; // 无数据时静默隐藏
+  if (q.error || !q.data || q.data.points.length === 0) {
+    return (
+      <Card>
+        <CardHeader title="估值" />
+        <Empty label="该股票暂无历史估值数据" />
+      </Card>
+    );
+  }
 
   return (
     <Card>

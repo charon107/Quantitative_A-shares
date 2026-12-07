@@ -327,6 +327,7 @@ export default function App() {
 
         {/* 主内容区（移动端预留底部 Tab Bar 安全区） */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
+          <div key={page} className="animate-view-in">
           {page === "overview" && <Overview onOpenStock={(code) => openStock(code, null, "overview")} />}
           {page === "stock" && (
             <StockQuery
@@ -359,6 +360,7 @@ export default function App() {
           {page === "paper" && !sessionReady && <Loading label="恢复会话…" />}
           {page === "paper" && sessionReady && (loggedIn ? <PaperTrade /> : <Login />)}
           {page === "status" && <Status />}
+          </div>
         </main>
       </div>
 

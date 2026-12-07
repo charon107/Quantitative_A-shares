@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useDividend } from "../api/client";
 import { Card, CardHeader } from "./Card";
-import { Loading } from "./States";
+import { Empty, Loading } from "./States";
 import { ExpandToggle } from "./ExpandToggle";
 
 const INITIAL_ROWS = 8;
@@ -21,7 +21,14 @@ export function DividendPanel({ code }: { code: string }) {
       </Card>
     );
   }
-  if (q.error || !q.data || q.data.length === 0) return null; // 无数据时静默隐藏
+  if (q.error || !q.data || q.data.length === 0) {
+    return (
+      <Card>
+        <CardHeader title="分红送股" />
+        <Empty label="暂无已实施的分红送股记录" />
+      </Card>
+    );
+  }
 
   const rows = [...q.data].reverse(); // 最近在前
   const shown = expanded ? rows : rows.slice(0, INITIAL_ROWS);
