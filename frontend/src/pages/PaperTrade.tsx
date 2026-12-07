@@ -634,7 +634,7 @@ function UnifiedLedgerSection({
 
   return (
     <section>
-      <div role="tablist" aria-label="交易账簿分类" className="flex gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="交易账簿分类" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
         {tabs.map((t) => {
           const active = tab === t.key;
           return (
@@ -649,7 +649,7 @@ function UnifiedLedgerSection({
             >
               {t.label}
               {t.count != null && <span className="nums ml-1 text-xs opacity-75">({t.count})</span>}
-              {active && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-clay" />}
+              {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-clay" />}
             </button>
           );
         })}

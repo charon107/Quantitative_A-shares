@@ -41,7 +41,7 @@ export function Rankings({ onOpenStock }: { onOpenStock: (code: string) => void 
     <div className="space-y-5">
       {/* 顶部无框下划线维度导航 */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line">
-        <div role="tablist" aria-label="排行榜维度" className="flex gap-1 overflow-x-auto">
+        <div role="tablist" aria-label="排行榜维度" className="flex gap-1 overflow-x-auto overflow-y-hidden">
           {TABS.map((t) => {
             const active = tab.key === t.key;
             return (
@@ -58,7 +58,7 @@ export function Rankings({ onOpenStock }: { onOpenStock: (code: string) => void 
                 }`}
               >
                 {t.label}
-                {active && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-clay" />}
+                {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-clay" />}
               </button>
             );
           })}
