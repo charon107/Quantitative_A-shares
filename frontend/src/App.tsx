@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Overview } from "./pages/Overview";
 import { StockQuery } from "./pages/StockQuery";
 import { Favorites } from "./pages/Favorites";
@@ -16,20 +16,11 @@ import { SearchBox } from "./components/SearchBox";
 import { useFavorites } from "./lib/favorites";
 import { setTheme, useThemeMode } from "./lib/theme";
 import {
-  IconCalendar,
-  IconCandles,
   IconClose,
-  IconFilter,
   IconMenu,
   IconMoon,
-  IconOverview,
-  IconPulse,
-  IconRankings,
   IconSidebar,
-  IconStar,
-  IconStatus,
   IconSun,
-  IconWallet,
 } from "./components/Icons";
 
 type PageKey =
@@ -47,7 +38,7 @@ interface NavItem {
   key: PageKey;
   label: string;
   shortLabel: string;
-  icon: (props: { size?: number }) => ReactNode;
+  iconSrc: string;
 }
 
 interface NavGroup {
@@ -59,30 +50,30 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "市场行情",
     items: [
-      { key: "overview", label: "大盘概览", shortLabel: "概览", icon: (p) => <IconOverview {...p} /> },
-      { key: "rankings", label: "排行榜", shortLabel: "排行", icon: (p) => <IconRankings {...p} /> },
-      { key: "earnings", label: "财报日历", shortLabel: "财报", icon: (p) => <IconCalendar {...p} /> },
+      { key: "overview", label: "大盘概览", shortLabel: "概览", iconSrc: "/nav-icons/overview.svg" },
+      { key: "rankings", label: "排行榜", shortLabel: "排行", iconSrc: "/nav-icons/rankings.svg" },
+      { key: "earnings", label: "财报日历", shortLabel: "财报", iconSrc: "/nav-icons/earnings.svg" },
     ],
   },
   {
     title: "个股研究",
     items: [
-      { key: "stock", label: "个股查询", shortLabel: "个股", icon: (p) => <IconCandles {...p} /> },
-      { key: "favorites", label: "我的收藏", shortLabel: "收藏", icon: (p) => <IconStar {...p} /> },
+      { key: "stock", label: "个股查询", shortLabel: "个股", iconSrc: "/nav-icons/stock.svg" },
+      { key: "favorites", label: "我的收藏", shortLabel: "收藏", iconSrc: "/nav-icons/favorites.svg" },
     ],
   },
   {
     title: "量化策略",
     items: [
-      { key: "screening", label: "基本面选股", shortLabel: "选股", icon: (p) => <IconFilter {...p} /> },
-      { key: "maDuration", label: "多头时长", shortLabel: "时长", icon: (p) => <IconPulse {...p} /> },
+      { key: "screening", label: "基本面选股", shortLabel: "选股", iconSrc: "/nav-icons/screening.svg" },
+      { key: "maDuration", label: "多头时长", shortLabel: "时长", iconSrc: "/nav-icons/maDuration.svg" },
     ],
   },
   {
     title: "交易与系统",
     items: [
-      { key: "paper", label: "模拟盘", shortLabel: "模拟盘", icon: (p) => <IconWallet {...p} /> },
-      { key: "status", label: "数据状态", shortLabel: "状态", icon: (p) => <IconStatus {...p} /> },
+      { key: "paper", label: "模拟盘", shortLabel: "模拟盘", iconSrc: "/nav-icons/paper.svg" },
+      { key: "status", label: "数据状态", shortLabel: "状态", iconSrc: "/nav-icons/status.svg" },
     ],
   },
 ];
@@ -163,7 +154,7 @@ export default function App() {
                   <button
                     onClick={() => onSelect(item.key)}
                     aria-current={active ? "page" : undefined}
-                    className={`relative flex min-h-[38px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.99] ${
+                    className={`group relative flex min-h-[38px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition active:scale-[0.99] ${
                       active
                         ? "bg-panel text-clay shadow-soft ring-1 ring-line/80"
                         : "text-ink/80 hover:bg-panel/60 hover:text-ink"
@@ -176,7 +167,16 @@ export default function App() {
                       />
                     )}
                     <span className="flex items-center gap-2.5 truncate">
-                      <span className={active ? "text-clay" : "text-muted"}>{item.icon({ size: 17 })}</span>
+                      <img
+                        src={item.iconSrc}
+                        alt=""
+                        aria-hidden
+                        className={`h-[19px] w-[19px] shrink-0 transition duration-150 ${
+                          active
+                            ? "opacity-100 scale-[1.04]"
+                            : "opacity-85 group-hover:opacity-100 group-hover:scale-[1.04]"
+                        }`}
+                      />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.key === "favorites" && favorites.length > 0 && (
@@ -400,7 +400,12 @@ export default function App() {
                   active ? "text-clay" : "text-muted hover:text-ink"
                 }`}
               >
-                {item.icon({ size: 19 })}
+                <img
+                  src={item.iconSrc}
+                  alt=""
+                  aria-hidden
+                  className={`h-5 w-5 transition ${active ? "opacity-100 scale-105" : "opacity-75"}`}
+                />
                 <span>{item.shortLabel}</span>
               </button>
             );
