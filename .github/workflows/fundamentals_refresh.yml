@@ -1,8 +1,9 @@
 name: 基本面财务刷新 + 逐年选股
 
 # 财务数据变动频率低（年报+一季报 4 月、半年报 8 月、三季报 10 月披露），全量一年三次即可。
-# 但财报季内需要每日时效（财报日历功能）：窗口期（1-4 月 / 7-8 月 / 10 月）每天
-# 北京 19:32 按公告日增量抓取当日披露名单（scripts/fetch_earnings_daily.py），
+# 财报日历需要每日时效：每天北京 19:32 按公告日增量抓取当日披露名单
+# （scripts/fetch_earnings_daily.py，非财报季也保留轻量按日增量以捕获零星预告/更正/延迟披露；
+# 耗时的业绩快报逐股扫描 --express-sweep 仍仅在 1-2 月 / 7-8 月开启），
 # 只补名单内股票，服务器 upsert（--incremental，跳过选股与退市清理）。
 # 全量：runner 抓 fina_indicator/income/cashflow/balancesheet（全部报告期，年度+季度双组装）
 # + dividend/forecast/express + index_daily -> parquet，scp 到服务器，
@@ -12,7 +13,7 @@ name: 基本面财务刷新 + 逐年选股
 on:
   schedule:
     - cron: "23 1 5 5,9,11 *"   # 财报季次月上旬全量各跑一次（北京 09:23 前后）
-    - cron: "32 11 * * *"       # 每日增量（北京 19:32）；窗口外步骤内秒退
+    - cron: "32 11 * * *"       # 每日增量（北京 19:32，全年执行；快报逐股扫描仅 1-2 / 7-8 月开启）
   workflow_dispatch:
     inputs:
       full:
@@ -48,7 +49,7 @@ jobs:
           fetch-depth: 0   # 打 git bundle 需要完整历史
       - uses: astral-sh/setup-uv@v5
 
-      - name: 判断运行模式（全量 / 财报季每日增量 / 窗口外跳过）
+      - name: 判断运行模式（全量 / 每日增量 / 区间回补）
         id: mode
         env:
           INCREMENTAL_DATE: ${{ github.event.inputs.incremental_date }}
@@ -72,19 +73,15 @@ jobs:
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event.schedule }}" = "23 1 5 5,9,11 *" ]; then
             echo "mode=full" >> "$GITHUB_OUTPUT"
           else
-            # 每日增量：仅财报季窗口（北京日期 1-4 月 / 7-8 月 / 10 月）执行，窗口外秒退
+            # 每日增量：全年执行按公告日轻量增量（捕获业绩预告、延迟/更正正式财报等）
             TARGET_DATE=$(TZ=Asia/Shanghai date +%F)
             M=$(date -d "$TARGET_DATE" +%-m)
-            if [ "$M" -le 4 ] || [ "$M" -eq 7 ] || [ "$M" -eq 8 ] || [ "$M" -eq 10 ]; then
-              echo "mode=incremental" >> "$GITHUB_OUTPUT"
-              echo "target_date=$TARGET_DATE" >> "$GITHUB_OUTPUT"
-              # 业绩快报代理只支持逐股查询，扫描成本高（~36 分钟），只在快报密集窗口
-              #（1-2 月年度快报、7-8 月半年报快报）开启逐股扫描
-              if [ "$M" -le 2 ] || [ "$M" -eq 7 ] || [ "$M" -eq 8 ]; then
-                echo "express_flag=--express-sweep" >> "$GITHUB_OUTPUT"
-              fi
-            else
-              echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "mode=incremental" >> "$GITHUB_OUTPUT"
+            echo "target_date=$TARGET_DATE" >> "$GITHUB_OUTPUT"
+            # 业绩快报代理只支持逐股查询，扫描成本高（~36 分钟），只在快报密集窗口
+            #（1-2 月年度快报、7-8 月半年报快报）开启逐股扫描
+            if [ "$M" -le 2 ] || [ "$M" -eq 7 ] || [ "$M" -eq 8 ]; then
+              echo "express_flag=--express-sweep" >> "$GITHUB_OUTPUT"
             fi
           fi
 
@@ -120,7 +117,7 @@ jobs:
             --start "${{ github.event.inputs.backfill_start }}" \
             --end "${{ github.event.inputs.backfill_end }}"
 
-      - name: runner 按公告日增量抓取 -> parquet（财报季每日）
+      - name: runner 按公告日增量抓取 -> parquet（每日）
         if: steps.mode.outputs.mode == 'incremental'
         env:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
