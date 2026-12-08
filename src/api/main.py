@@ -17,9 +17,10 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from src.api.routes import analytics, auth, earnings_calendar, export, market, paper, rankings, realtime, screening, sql, stocks, tenants
+from src.api.routes import analytics, auth, earnings_calendar, export, market, ops, paper, rankings, realtime, screening, sql, stocks, tenants
 from src.auth import config as auth_config
 from src.realtime import poller as rt_poller
 
@@ -69,6 +70,7 @@ app.include_router(rankings.router, prefix="/api")
 app.include_router(screening.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
 app.include_router(realtime.router, prefix="/api")
+app.include_router(ops.router, prefix="/api")
 app.include_router(earnings_calendar.router, prefix="/api")
 app.include_router(export.router, prefix="/api")
 app.include_router(sql.router, prefix="/api")
@@ -84,4 +86,10 @@ def health():
 
 # 静态前端（构建产物存在时）。务必在 API 路由之后挂载根路径。
 if DIST_DIR.exists():
+    # 独立运维监控路径 /ops（SPA 前端路由入口，不出现在主站导航中）
+    @app.get("/ops", include_in_schema=False)
+    @app.get("/ops/{_rest:path}", include_in_schema=False)
+    def ops_spa(_rest: str = ""):
+        return FileResponse(DIST_DIR / "index.html")
+
     app.mount("/", StaticFiles(directory=str(DIST_DIR), html=True), name="frontend")

@@ -13,6 +13,7 @@ import type {
   HotStock,
   IndexPoint,
   MaDuration,
+  OpsMonitorData,
   PaperAccount,
   PaperCashFlow,
   PaperEquityCurve,
@@ -272,6 +273,16 @@ export const useEarningsCalendarDay = (date: string | null) =>
 
 export const useStatus = () =>
   useQuery({ queryKey: ["status"], queryFn: () => get<Status>("/status") });
+
+export const useOpsMonitor = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["opsMonitor"],
+    queryFn: () => get<OpsMonitorData>("/ops/monitor"),
+    enabled,
+    retry: false,
+    refetchInterval: enabled ? 15_000 : false,
+    refetchIntervalInBackground: false,
+  });
 
 // ========== 模拟盘（docs/paper-trading-design.md §4） ==========
 // 所有 paper 查询挂在 ["paper", ...] 前缀下，写操作后按前缀整体失效

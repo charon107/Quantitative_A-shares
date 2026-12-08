@@ -101,6 +101,59 @@ export interface RealtimeStatus {
   source: string;
 }
 
+export interface OpsMonitorData {
+  collected_at: string;
+  operator: string;
+  disk: {
+    mount: string;
+    total_gb: number;
+    used_gb: number;
+    free_gb: number;
+    used_pct: number;
+  };
+  memory: {
+    total_mb: number | null;
+    used_mb: number | null;
+    available_mb: number | null;
+    used_pct: number | null;
+  };
+  cpu: {
+    cores: number;
+    load_1m: number | null;
+    load_5m: number | null;
+    load_15m: number | null;
+    uptime_sec: number | null;
+    process_uptime_sec: number;
+  };
+  storage_files: Array<{
+    name: string;
+    exists: boolean;
+    size_mb: number;
+    updated_at: string | null;
+  }>;
+  tables: Array<{
+    table: string;
+    label: string;
+    rows: number;
+  }>;
+  redis: {
+    available: boolean;
+    used_memory_mb: number | null;
+    used_memory_human: string | null;
+    peak_memory_human: string | null;
+    total_keys: number;
+  };
+  realtime: RealtimeStatus;
+  freshness: {
+    kline_latest_date: string | null;
+    kline_start_date: string | null;
+    n_codes: number;
+    n_rows: number;
+    earnings_latest_date: string | null;
+    ingest_state_updated_at: string | null;
+  };
+}
+
 export interface HotStock {
   code: string;
   code_name: string | null;

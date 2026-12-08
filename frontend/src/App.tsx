@@ -7,7 +7,7 @@ import { Rankings } from "./pages/Rankings";
 import { Screening } from "./pages/Screening";
 import { MaDuration } from "./pages/MaDuration";
 import { PaperTrade } from "./pages/PaperTrade";
-import { Status } from "./pages/Status";
+import { OpsMonitor } from "./pages/OpsMonitor";
 import { Login } from "./pages/Login";
 import { useRealtimeStatus, useStatus } from "./api/client";
 import { logout, tryRestoreSession, useAuthState } from "./api/auth";
@@ -31,8 +31,7 @@ type PageKey =
   | "rankings"
   | "screening"
   | "maDuration"
-  | "paper"
-  | "status";
+  | "paper";
 
 interface NavItem {
   key: PageKey;
@@ -70,10 +69,9 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "交易与系统",
+    title: "模拟交易",
     items: [
       { key: "paper", label: "模拟盘", shortLabel: "模拟盘", iconSrc: "/nav-icons/paper.svg" },
-      { key: "status", label: "数据状态", shortLabel: "状态", iconSrc: "/nav-icons/status.svg" },
     ],
   },
 ];
@@ -118,6 +116,12 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileMenuOpen]);
+
+  // 独立运维路径 /ops：完全脱离主站导航，仅 admin 运维管理员可访问
+  const isOpsRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/ops");
+  if (isOpsRoute) {
+    return <OpsMonitor sessionReady={sessionReady} />;
+  }
 
   const navigate = (next: PageKey) => {
     setPage(next);
@@ -233,10 +237,7 @@ export default function App() {
           </div>
           {(rtStatus.data?.trade_date || status.data?.latest_date) && (
             <div className="border-t border-line/70 px-3 py-3">
-              <button
-                onClick={() => navigate("status")}
-                className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-muted transition hover:bg-panel/70 hover:text-ink"
-              >
+              <div className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-muted">
                 <span className="flex items-center gap-2 truncate">
                   {rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active ? (
                     <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
@@ -255,7 +256,7 @@ export default function App() {
                 <span className="nums shrink-0 font-medium text-ink/75">
                   {status.data?.n_codes ?? rtStatus.data?.n_quotes} 只
                 </span>
-              </button>
+              </div>
             </div>
           )}
         </aside>
@@ -335,14 +336,12 @@ export default function App() {
                 </button>
               </div>
               {(rtStatus.data?.is_realtime_active || status.data?.latest_date) && (
-                <button
-                  onClick={() => navigate("status")}
-                  className={`hidden shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition xl:inline-flex ${
+                <div
+                  className={`hidden shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs xl:inline-flex ${
                     rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active
                       ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      : "border-line bg-panel text-muted hover:border-clay/50 hover:text-ink"
+                      : "border-line bg-panel text-muted"
                   }`}
-                  title="查看数据状态与实时行情"
                 >
                   {rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active ? (
                     <>
@@ -365,7 +364,7 @@ export default function App() {
                       <span className="nums">{status.data?.n_codes} 只</span>
                     </>
                   )}
-                </button>
+                </div>
               )}
               {loggedIn && (
                 <button
@@ -413,7 +412,6 @@ export default function App() {
           )}
           {page === "paper" && !sessionReady && <Loading label="恢复会话…" />}
           {page === "paper" && sessionReady && (loggedIn ? <PaperTrade /> : <Login />)}
-          {page === "status" && <Status />}
           </div>
         </main>
       </div>
