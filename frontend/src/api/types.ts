@@ -154,6 +154,42 @@ export interface OpsMonitorData {
   };
 }
 
+export interface OpsWorkflowInputSpec {
+  name: string;
+  label: string;
+  type: "boolean" | "string";
+  default?: boolean;
+  placeholder?: string;
+  required?: boolean;
+}
+
+export interface OpsWorkflowRun {
+  run_id: number;
+  status: string;
+  conclusion: string | null;
+  event: string;
+  created_at: string;
+  html_url: string;
+}
+
+export interface OpsWorkflowItem {
+  id: string;
+  name: string;
+  category: string;
+  schedule: string;
+  description: string;
+  dangerous: boolean;
+  inputs: OpsWorkflowInputSpec[];
+  html_url: string;
+  last_run: OpsWorkflowRun | null;
+}
+
+export interface OpsWorkflowsResponse {
+  repo: string;
+  dispatch_configured: boolean;
+  workflows: OpsWorkflowItem[];
+}
+
 export interface HotStock {
   code: string;
   code_name: string | null;

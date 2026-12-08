@@ -14,6 +14,7 @@ import type {
   IndexPoint,
   MaDuration,
   OpsMonitorData,
+  OpsWorkflowsResponse,
   PaperAccount,
   PaperCashFlow,
   PaperEquityCurve,
@@ -283,6 +284,32 @@ export const useOpsMonitor = (enabled: boolean) =>
     refetchInterval: enabled ? 15_000 : false,
     refetchIntervalInBackground: false,
   });
+
+export const useOpsWorkflows = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["opsWorkflows"],
+    queryFn: () => get<OpsWorkflowsResponse>("/ops/workflows"),
+    enabled,
+    retry: false,
+    refetchInterval: enabled ? 30_000 : false,
+    refetchIntervalInBackground: false,
+  });
+
+export const useDispatchWorkflow = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workflowId, inputs }: { workflowId: string; inputs?: Record<string, unknown> }) =>
+      post<{ ok: boolean; workflow_id: string; actions_url: string }>(
+        `/ops/workflows/${encodeURIComponent(workflowId)}/dispatch`,
+        { ref: "main", inputs: inputs ?? {} },
+      ),
+    onSuccess: () => {
+      setTimeout(() => {
+        qc.invalidateQueries({ queryKey: ["opsWorkflows"] });
+      }, 2500);
+    },
+  });
+};
 
 // ========== 模拟盘（docs/paper-trading-design.md §4） ==========
 // 所有 paper 查询挂在 ["paper", ...] 前缀下，写操作后按前缀整体失效

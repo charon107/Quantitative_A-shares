@@ -1,18 +1,20 @@
 // 独立运维监控控制台（路径 /ops，仅 admin 角色可访问，不出现在主站导航中）
 import { useState, type FormEvent } from "react";
 import { login, logout, useAuthState } from "../api/auth";
-import { useOpsMonitor } from "../api/client";
+import { useDispatchWorkflow, useOpsMonitor, useOpsWorkflows } from "../api/client";
+import type { OpsWorkflowItem } from "../api/types";
 import { IconAlert, IconCheck, IconMoon, IconSun } from "../components/Icons";
 import { ErrorState, Loading } from "../components/States";
 import { fmtInt } from "../lib/format";
 import { setTheme, useThemeMode } from "../lib/theme";
 
-const PIPELINES = [
-  { name: "盘中实时行情热层", schedule: "交易时段 每 15s（腾讯源 → Redis）" },
-  { name: "盘后日线入库", schedule: "工作日 17:17 / 19:17 CST（Tushare → DuckDB）" },
-  { name: "财报日历每日增量", schedule: "每日 19:32 CST（全年执行）" },
-  { name: "全量财务与选股重算", schedule: "5 / 9 / 11 月 5 日 09:23 CST" },
-];
+const RUN_STATUS_META: Record<string, { label: string; cls: string }> = {
+  success: { label: "成功", cls: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" },
+  failure: { label: "失败", cls: "bg-danger/12 text-danger" },
+  cancelled: { label: "已取消", cls: "bg-panel2 text-muted" },
+  in_progress: { label: "运行中", cls: "bg-clay/15 text-clay" },
+  queued: { label: "排队中", cls: "bg-amber/15 text-amber" },
+};
 
 function fmtUptime(sec: number | null | undefined): string {
   if (sec == null || sec < 0) return "—";
@@ -454,18 +456,278 @@ function MonitorBody({ data }: { data: NonNullable<ReturnType<typeof useOpsMonit
           </div>
 
           <div>
-            <h2 className="mb-3 text-base font-semibold text-ink">自动化调度计划</h2>
+            <h2 className="mb-3 text-base font-semibold text-ink">盘中实时热层说明</h2>
             <div className="divide-y divide-line border-y border-line text-xs">
-              {PIPELINES.map((p) => (
-                <div key={p.name} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="font-medium text-ink">{p.name}</span>
-                  <span className="nums text-right text-muted">{p.schedule}</span>
-                </div>
-              ))}
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="font-medium text-ink">交易时段全市场快照</span>
+                <span className="nums text-right text-muted">09:15–15:05 每 15s（腾讯 → Redis）</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="font-medium text-ink">个股/自选按需刷新</span>
+                <span className="nums text-right text-muted">5s 内热缓存（无感切回 DuckDB）</span>
+              </div>
             </div>
           </div>
         </div>
       </section>
+
+      {/* GitHub Actions 运维操作台 */}
+      <WorkflowsPanel />
     </div>
+  );
+}
+
+function WorkflowsPanel() {
+  const wfQ = useOpsWorkflows(true);
+  const dispatch = useDispatchWorkflow();
+  const [openParams, setOpenParams] = useState<Record<string, boolean>>({});
+  const [formVals, setFormVals] = useState<Record<string, Record<string, string | boolean>>>({});
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string; url?: string } | null>(null);
+
+  const setField = (wfId: string, name: string, val: string | boolean) => {
+    setFormVals((prev) => ({
+      ...prev,
+      [wfId]: { ...(prev[wfId] ?? {}), [name]: val },
+    }));
+  };
+
+  const trigger = (wf: OpsWorkflowItem) => {
+    if (wf.dangerous && confirmId !== wf.id) {
+      setConfirmId(wf.id);
+      return;
+    }
+    setConfirmId(null);
+    setFeedback(null);
+    const inputs = formVals[wf.id] ?? {};
+    dispatch.mutate(
+      { workflowId: wf.id, inputs },
+      {
+        onSuccess: (res) => {
+          setFeedback({
+            ok: true,
+            text: `已触发「${wf.name}」，GitHub Actions 约 3–5 秒后开始排队执行。`,
+            url: res.actions_url,
+          });
+        },
+        onError: (err) => {
+          setFeedback({
+            ok: false,
+            text: err instanceof Error ? err.message : "触发失败",
+          });
+        },
+      },
+    );
+  };
+
+  return (
+    <section className="border-t border-line pt-8">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-ink">GitHub Actions 运维操作台</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            直接从运维面板触发全部 7 条 CI/CD 与数据流水线，实时同步最近一次运行状态（所有操作均记录审计日志）
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          {wfQ.data && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium ${
+                wfQ.data.dispatch_configured
+                  ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                  : "bg-amber/15 text-amber"
+              }`}
+            >
+              {wfQ.data.dispatch_configured ? "远程触发已就绪" : "待配置 GITHUB_ACTIONS_TOKEN"}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void wfQ.refetch()}
+            disabled={wfQ.isFetching}
+            className="rounded-lg border border-line bg-panel px-2.5 py-1 text-xs font-medium text-muted transition hover:text-ink disabled:opacity-50"
+          >
+            {wfQ.isFetching ? "同步中…" : "刷新状态"}
+          </button>
+        </div>
+      </div>
+
+      {wfQ.data && !wfQ.data.dispatch_configured && (
+        <div className="mb-4 rounded-xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs text-ink">
+          <strong className="font-semibold text-amber">首次启用按钮触发需配置令牌：</strong>
+          在服务器 <code className="rounded bg-panel px-1.5 py-0.5">.env</code> 或 systemd 环境变量中写入{" "}
+          <code className="rounded bg-panel px-1.5 py-0.5">GITHUB_ACTIONS_TOKEN=ghp_...</code>
+          （GitHub Fine-grained PAT，授予本仓库 <code className="rounded bg-panel px-1.5 py-0.5">Actions: Read and write</code> 权限）并重启{" "}
+          <code className="rounded bg-panel px-1.5 py-0.5">api.service</code> 即可生效。
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          role="status"
+          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
+            feedback.ok
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-danger/30 bg-danger/10 text-danger"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          {feedback.url && (
+            <a
+              href={feedback.url}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium underline underline-offset-2"
+            >
+              前往 GitHub 查看进度 →
+            </a>
+          )}
+        </div>
+      )}
+
+      {wfQ.isLoading ? (
+        <Loading label="加载 GitHub Actions 列表…" />
+      ) : wfQ.error ? (
+        <ErrorState error={wfQ.error} />
+      ) : (
+        <div className="divide-y divide-line border-y border-line">
+          {(wfQ.data?.workflows ?? []).map((wf) => {
+            const run = wf.last_run;
+            const statusKey = run ? (run.status === "completed" ? (run.conclusion ?? "cancelled") : run.status) : null;
+            const badge = statusKey ? RUN_STATUS_META[statusKey] : null;
+            const hasInputs = wf.inputs.length > 0;
+            const showParams = Boolean(openParams[wf.id]);
+            const isBusy = dispatch.isPending && dispatch.variables?.workflowId === wf.id;
+
+            return (
+              <div key={wf.id} className="py-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-panel2 px-2 py-0.5 text-[11px] font-medium text-muted">
+                        {wf.category}
+                      </span>
+                      <a
+                        href={wf.html_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-semibold text-ink transition hover:text-clay"
+                      >
+                        {wf.name}
+                      </a>
+                      <code className="text-[11px] text-muted">{wf.id}</code>
+                      {wf.dangerous && (
+                        <span className="rounded-md bg-danger/10 px-1.5 py-0.5 text-[10px] font-medium text-danger">
+                          高耗时 / 重建
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">{wf.description}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                      <span>周期：{wf.schedule}</span>
+                      {run && badge ? (
+                        <a
+                          href={run.html_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 hover:underline"
+                        >
+                          <span>最近执行：</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                          <span className="nums">{run.created_at}</span>
+                        </a>
+                      ) : (
+                        <span>最近执行：暂无记录</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    {hasInputs && (
+                      <button
+                        type="button"
+                        onClick={() => setOpenParams((p) => ({ ...p, [wf.id]: !p[wf.id] }))}
+                        className="min-h-[34px] rounded-xl border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition hover:border-clay/50 hover:text-ink"
+                      >
+                        {showParams ? "收起参数" : "填写参数"}
+                      </button>
+                    )}
+                    {confirmId === wf.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => trigger(wf)}
+                          disabled={isBusy}
+                          className="min-h-[34px] rounded-xl bg-danger px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+                        >
+                          {isBusy ? "触发中…" : "确认执行"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmId(null)}
+                          className="min-h-[34px] rounded-xl border border-line bg-panel px-2.5 py-1.5 text-xs text-muted hover:text-ink"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => trigger(wf)}
+                        disabled={isBusy}
+                        className={`min-h-[34px] rounded-xl px-3.5 py-1.5 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50 ${
+                          wf.dangerous
+                            ? "border border-danger/40 bg-danger/10 text-danger hover:bg-danger/15"
+                            : "bg-accentFill text-white hover:bg-clayDark"
+                        }`}
+                      >
+                        {isBusy ? "触发中…" : "触发执行"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {hasInputs && showParams && (
+                  <div className="mt-3 grid gap-3 rounded-xl border border-line bg-panel2/50 p-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                    {wf.inputs.map((spec) => {
+                      const val = formVals[wf.id]?.[spec.name];
+                      if (spec.type === "boolean") {
+                        return (
+                          <label key={spec.name} className="flex items-center gap-2 text-xs text-ink">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(val ?? spec.default)}
+                              onChange={(e) => setField(wf.id, spec.name, e.target.checked)}
+                              className="h-4 w-4 rounded border-line accent-clay"
+                            />
+                            <span>{spec.label}</span>
+                          </label>
+                        );
+                      }
+                      return (
+                        <div key={spec.name}>
+                          <label className="mb-1 block text-[11px] font-medium text-muted">
+                            {spec.label}
+                            {spec.required && <span className="ml-0.5 text-danger">*</span>}
+                          </label>
+                          <input
+                            value={String(val ?? "")}
+                            onChange={(e) => setField(wf.id, spec.name, e.target.value)}
+                            placeholder={spec.placeholder}
+                            className="min-h-[34px] w-full rounded-lg border border-line bg-panel px-2.5 py-1 text-xs text-ink outline-none focus:border-clay"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
