@@ -285,13 +285,20 @@ export const useOpsMonitor = (enabled: boolean) =>
     refetchIntervalInBackground: false,
   });
 
-export const useOpsWorkflows = (enabled: boolean) =>
+export const useOpsWorkflows = (enabled: boolean, fastPoll = false) =>
   useQuery({
     queryKey: ["opsWorkflows"],
     queryFn: () => get<OpsWorkflowsResponse>("/ops/workflows"),
     enabled,
     retry: false,
-    refetchInterval: enabled ? 30_000 : false,
+    refetchInterval: (query) => {
+      if (!enabled) return false;
+      if (fastPoll) return 5_000;
+      const hasActive = (query.state.data?.workflows ?? []).some(
+        (w) => w.last_run?.status === "queued" || w.last_run?.status === "in_progress",
+      );
+      return hasActive ? 5_000 : 30_000;
+    },
     refetchIntervalInBackground: false,
   });
 

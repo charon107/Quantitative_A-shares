@@ -163,6 +163,14 @@ export interface OpsWorkflowInputSpec {
   required?: boolean;
 }
 
+export interface OpsWorkflowProgress {
+  total_steps: number;
+  completed_steps: number;
+  current_step: string;
+  progress_pct: number;
+  elapsed_sec: number | null;
+}
+
 export interface OpsWorkflowRun {
   run_id: number;
   status: string;
@@ -170,6 +178,7 @@ export interface OpsWorkflowRun {
   event: string;
   created_at: string;
   html_url: string;
+  progress?: OpsWorkflowProgress | null;
 }
 
 export interface OpsWorkflowItem {

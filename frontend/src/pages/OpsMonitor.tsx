@@ -477,8 +477,17 @@ function MonitorBody({ data }: { data: NonNullable<ReturnType<typeof useOpsMonit
   );
 }
 
+function fmtElapsed(sec: number | null | undefined): string {
+  if (sec == null || sec < 0) return "";
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}分${String(s).padStart(2, "0")}秒` : `${s}秒`;
+}
+
 function WorkflowsPanel() {
-  const wfQ = useOpsWorkflows(true);
+  const [startingIds, setStartingIds] = useState<Record<string, number>>({});
+  const hasStarting = Object.keys(startingIds).length > 0;
+  const wfQ = useOpsWorkflows(true, hasStarting);
   const dispatch = useDispatchWorkflow();
   const [openParams, setOpenParams] = useState<Record<string, boolean>>({});
   const [formVals, setFormVals] = useState<Record<string, Record<string, string | boolean>>>({});
@@ -504,9 +513,20 @@ function WorkflowsPanel() {
       { workflowId: wf.id, inputs },
       {
         onSuccess: (res) => {
+          const startedAt = Date.now();
+          setStartingIds((prev) => ({ ...prev, [wf.id]: startedAt }));
+          // 20 秒后清除本地「启动中」占位，由 GitHub 实时运行态接管
+          setTimeout(() => {
+            setStartingIds((prev) => {
+              if (prev[wf.id] !== startedAt) return prev;
+              const next = { ...prev };
+              delete next[wf.id];
+              return next;
+            });
+          }, 20_000);
           setFeedback({
             ok: true,
-            text: `已触发「${wf.name}」，GitHub Actions 约 3–5 秒后开始排队执行。`,
+            text: `已触发「${wf.name}」，正在同步 GitHub Actions 实时执行进度…`,
             url: res.actions_url,
           });
         },
@@ -598,6 +618,14 @@ function WorkflowsPanel() {
             const hasInputs = wf.inputs.length > 0;
             const showParams = Boolean(openParams[wf.id]);
             const isBusy = dispatch.isPending && dispatch.variables?.workflowId === wf.id;
+            const isRunning = run?.status === "queued" || run?.status === "in_progress";
+            const isStarting = Boolean(startingIds[wf.id]);
+            const showProgress = isRunning || isStarting;
+            const prog = run?.progress;
+            const pct = isRunning ? (prog?.progress_pct ?? (run?.status === "queued" ? 6 : 15)) : 5;
+            const stepText = isRunning
+              ? prog?.current_step || (run?.status === "queued" ? "排队中，等待 GitHub Runner 分配…" : "运行中…")
+              : "已发送触发指令，等待 GitHub Actions 创建任务…";
 
             return (
               <div key={wf.id} className="py-4">
@@ -688,6 +716,44 @@ function WorkflowsPanel() {
                     )}
                   </div>
                 </div>
+
+                {showProgress && (
+                  <div className="mt-3 rounded-xl border border-clay/25 bg-clay/5 px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="flex min-w-0 items-center gap-2 font-medium text-ink">
+                        <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-clay/75" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-clay" />
+                        </span>
+                        <span className="truncate">{stepText}</span>
+                      </span>
+                      <span className="nums flex shrink-0 items-center gap-2.5 text-muted">
+                        {prog && prog.total_steps > 0 && (
+                          <span>
+                            {prog.completed_steps}/{prog.total_steps} 步 · <strong className="text-clay">{pct}%</strong>
+                          </span>
+                        )}
+                        {prog?.elapsed_sec != null && <span>已耗时 {fmtElapsed(prog.elapsed_sec)}</span>}
+                        {run?.html_url && (
+                          <a
+                            href={run.html_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-clay hover:underline"
+                          >
+                            实时日志 →
+                          </a>
+                        )}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-panel2">
+                      <div
+                        className="h-full rounded-full bg-clay transition-all duration-500"
+                        style={{ width: `${Math.min(100, Math.max(4, pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {hasInputs && showParams && (
                   <div className="mt-3 grid gap-3 rounded-xl border border-line bg-panel2/50 p-3.5 sm:grid-cols-2 lg:grid-cols-4">

@@ -123,8 +123,64 @@ def _gh_headers(require_token: bool = False) -> dict[str, str]:
     return headers
 
 
+def _fetch_run_progress(jobs_url: str, status: str, started_at_raw: str | None) -> dict[str, Any]:
+    """拉取进行中 run 的实时步骤进度（仅对 queued/in_progress 调用）。"""
+    elapsed_sec: int | None = None
+    if started_at_raw:
+        try:
+            dt = datetime.fromisoformat(started_at_raw.replace("Z", "+00:00"))
+            elapsed_sec = max(0, int((datetime.now(timezone.utc) - dt).total_seconds()))
+        except Exception:
+            pass
+
+    if status == "queued" or not jobs_url:
+        return {
+            "total_steps": 0,
+            "completed_steps": 0,
+            "current_step": "排队中，等待 GitHub Runner 分配…",
+            "progress_pct": 6,
+            "elapsed_sec": elapsed_sec,
+        }
+
+    try:
+        req = urllib.request.Request(jobs_url, headers=_gh_headers(require_token=False))
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            jdata = json.loads(resp.read().decode("utf-8"))
+        jobs = jdata.get("jobs") or []
+        steps: list[dict[str, Any]] = []
+        for j in jobs:
+            steps.extend(j.get("steps") or [])
+        if not steps:
+            return {
+                "total_steps": 0,
+                "completed_steps": 0,
+                "current_step": "正在初始化执行环境…",
+                "progress_pct": 10,
+                "elapsed_sec": elapsed_sec,
+            }
+        total = len(steps)
+        completed = sum(1 for s in steps if s.get("status") == "completed")
+        running = next((s.get("name") for s in steps if s.get("status") == "in_progress"), None)
+        pct = max(8, min(96, round(completed / total * 100))) if total > 0 else 10
+        return {
+            "total_steps": total,
+            "completed_steps": completed,
+            "current_step": running or "收尾清理中…",
+            "progress_pct": pct,
+            "elapsed_sec": elapsed_sec,
+        }
+    except Exception:
+        return {
+            "total_steps": 0,
+            "completed_steps": 0,
+            "current_step": "运行中…",
+            "progress_pct": 15,
+            "elapsed_sec": elapsed_sec,
+        }
+
+
 def _fetch_latest_runs() -> dict[str, dict[str, Any]]:
-    """拉取仓库最近 30 条 Actions 运行记录，按 workflow 文件名归并最新一条。"""
+    """拉取仓库最近 30 条 Actions 运行记录，按 workflow 文件名归并最新一条；运行中附带实时步骤进度。"""
     url = f"https://api.github.com/repos/{_GITHUB_REPO}/actions/runs?per_page=30"
     req = urllib.request.Request(url, headers=_gh_headers(require_token=False))
     latest: dict[str, dict[str, Any]] = {}
@@ -142,13 +198,22 @@ def _fetch_latest_runs() -> dict[str, dict[str, Any]]:
                     created_cst = dt.strftime("%Y-%m-%d %H:%M")
                 except Exception:
                     pass
+                run_status = run.get("status")
+                progress = None
+                if run_status in ("queued", "in_progress"):
+                    progress = _fetch_run_progress(
+                        run.get("jobs_url") or "",
+                        run_status,
+                        run.get("run_started_at") or created_raw,
+                    )
                 latest[wf_id] = {
                     "run_id": run.get("id"),
-                    "status": run.get("status"),          # queued / in_progress / completed
+                    "status": run_status,                 # queued / in_progress / completed
                     "conclusion": run.get("conclusion"),  # success / failure / cancelled / None
                     "event": run.get("event"),
                     "created_at": created_cst,
                     "html_url": run.get("html_url"),
+                    "progress": progress,
                 }
     except Exception:
         pass
