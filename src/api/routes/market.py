@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query
 from src import metrics
 from src.api import schemas, services
 from src.api.util import df_to_records, safe_ratio, series_to_points
+from src.realtime import store as rt_store
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -14,13 +15,27 @@ router = APIRouter(prefix="/market", tags=["market"])
 @router.get("/breadth", response_model=schemas.Breadth)
 def breadth():
     df = services.latest_day()
-    b = metrics.market_breadth(df)
-    latest_date = None
+    db_date = None
     if not df.empty and "date" in df.columns:
-        latest_date = pd.to_datetime(df["date"]).max().strftime("%Y-%m-%d")
+        db_date = pd.to_datetime(df["date"]).max().strftime("%Y-%m-%d")
+
+    rt_df, rt_date, rt_time = rt_store.get_snapshot_df(min_date=db_date)
+    if not rt_df.empty and rt_date:
+        b = metrics.market_breadth(rt_df)
+        return schemas.Breadth(
+            up=b["up"],
+            down=b["down"],
+            flat=b["flat"],
+            ratio=safe_ratio(b["ratio"]),
+            latest_date=rt_date,
+            is_realtime=True,
+            quote_time=rt_time,
+        )
+
+    b = metrics.market_breadth(df)
     return schemas.Breadth(
         up=b["up"], down=b["down"], flat=b["flat"],
-        ratio=safe_ratio(b["ratio"]), latest_date=latest_date,
+        ratio=safe_ratio(b["ratio"]), latest_date=db_date,
     )
 
 

@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -18,8 +19,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from src.api.routes import analytics, auth, earnings_calendar, export, market, paper, rankings, screening, sql, stocks, tenants
+from src.api.routes import analytics, auth, earnings_calendar, export, market, paper, rankings, realtime, screening, sql, stocks, tenants
 from src.auth import config as auth_config
+from src.realtime import poller as rt_poller
 
 DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -28,7 +30,21 @@ DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 async def lifespan(app: FastAPI):
     """启动期校验（规范书 §7.12）：AUTH_MODE=jwt 时 JWT_SECRET 必填，缺失拒绝启动。"""
     auth_config.validate_startup()
-    yield
+    stop_event = asyncio.Event()
+    poller_task = None
+    # 单测环境不拉起外网后台轮询
+    if "PYTEST_CURRENT_TEST" not in os.environ:
+        poller_task = asyncio.create_task(rt_poller.run_poller(stop_event))
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if poller_task is not None:
+            poller_task.cancel()
+            try:
+                await poller_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="A股股价看板 API", version="2.0.0", lifespan=lifespan)
@@ -52,6 +68,7 @@ app.include_router(stocks.router, prefix="/api")
 app.include_router(rankings.router, prefix="/api")
 app.include_router(screening.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
+app.include_router(realtime.router, prefix="/api")
 app.include_router(earnings_calendar.router, prefix="/api")
 app.include_router(export.router, prefix="/api")
 app.include_router(sql.router, prefix="/api")

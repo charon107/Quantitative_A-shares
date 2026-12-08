@@ -182,6 +182,13 @@ export function StockQuery({
                   {kline.data?.code_name ?? code}
                 </h2>
                 <span className="nums text-sm text-muted">{code}</span>
+                {kline.data?.is_realtime && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+                    <span>实时</span>
+                    {kline.data.quote_time && <span className="nums">{kline.data.quote_time}</span>}
+                  </span>
+                )}
                 {c?.industry && (
                   <span className="rounded-md bg-panel2 px-2 py-0.5 text-xs font-medium text-ink/85">
                     {c.industry}

@@ -10,6 +10,8 @@ class Breadth(BaseModel):
     flat: int
     ratio: float | None
     latest_date: str | None
+    is_realtime: bool = False
+    quote_time: str | None = None
 
 
 class IndexPoint(BaseModel):
@@ -61,6 +63,8 @@ class StockKline(BaseModel):
     points: list[KlinePoint]
     # 财报公布日（年报+季报，升序去重），供 K 线图叠加虚线
     pub_dates: list[str] = []
+    is_realtime: bool = False
+    quote_time: str | None = None
 
 
 class VolatilityPoint(BaseModel):
@@ -89,6 +93,17 @@ class QuoteRow(BaseModel):
     date: str | None = None
     close: float | None = None
     pctChg: float | None = None
+    is_realtime: bool = False
+    quote_time: str | None = None
+
+
+class RealtimeStatus(BaseModel):
+    is_trading: bool
+    is_realtime_active: bool
+    trade_date: str | None = None
+    updated_at: str | None = None
+    n_quotes: int = 0
+    source: str = "duckdb"
 
 
 class HotStock(BaseModel):

@@ -28,6 +28,7 @@ import type {
   QuoteRow,
   RankMetric,
   RankingRow,
+  RealtimeStatus,
   ScreeningChart,
   ScreeningRow,
   SearchRow,
@@ -83,8 +84,33 @@ async function patch<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** 判断北京时间当前是否处于 A 股盘中交易窗口（09:15–11:35 / 12:55–15:05，周一至周五）。 */
+function isCnTradingHours(): boolean {
+  const now = new Date();
+  const cn = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Shanghai" }));
+  const day = cn.getDay();
+  if (day === 0 || day === 6) return false;
+  const mins = cn.getHours() * 60 + cn.getMinutes();
+  return (mins >= 9 * 60 + 15 && mins <= 11 * 60 + 35) || (mins >= 12 * 60 + 55 && mins <= 15 * 60 + 5);
+}
+
+const liveInterval = (ms: number) => () => (isCnTradingHours() ? ms : false);
+
+export const useRealtimeStatus = () =>
+  useQuery({
+    queryKey: ["realtimeStatus"],
+    queryFn: () => get<RealtimeStatus>("/realtime/status"),
+    refetchInterval: liveInterval(15_000),
+    refetchIntervalInBackground: false,
+  });
+
 export const useBreadth = () =>
-  useQuery({ queryKey: ["breadth"], queryFn: () => get<Breadth>("/market/breadth") });
+  useQuery({
+    queryKey: ["breadth"],
+    queryFn: () => get<Breadth>("/market/breadth"),
+    refetchInterval: liveInterval(15_000),
+    refetchIntervalInBackground: false,
+  });
 
 export const useEqualWeightIndex = (start: string) =>
   useQuery({
@@ -116,6 +142,8 @@ export const useRankings = (metric: RankMetric, n = 50, ascending = false) =>
     queryKey: ["rankings", metric, n, ascending],
     queryFn: () =>
       get<RankingRow[]>(`/rankings?metric=${metric}&n=${n}&ascending=${ascending}`),
+    refetchInterval: liveInterval(15_000),
+    refetchIntervalInBackground: false,
   });
 
 export const useSearch = (q: string) =>
@@ -133,6 +161,8 @@ export const useQuotes = (codes: string[]) => {
     queryKey: ["quotes", key],
     queryFn: () => get<QuoteRow[]>(`/stocks/quotes?codes=${encodeURIComponent(key)}`),
     enabled: codes.length > 0,
+    refetchInterval: liveInterval(5_000),
+    refetchIntervalInBackground: false,
   });
 };
 
@@ -141,6 +171,8 @@ export const useKline = (code: string | null) =>
     queryKey: ["kline", code],
     queryFn: () => get<StockKline>(`/stocks/${code}/kline`),
     enabled: !!code,
+    refetchInterval: liveInterval(8_000),
+    refetchIntervalInBackground: false,
   });
 
 export const useCompanyInfo = (code: string | null) =>

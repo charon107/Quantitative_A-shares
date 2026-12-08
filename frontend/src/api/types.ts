@@ -6,6 +6,8 @@ export interface Breadth {
   flat: number;
   ratio: number | null;
   latest_date: string | null;
+  is_realtime?: boolean;
+  quote_time?: string | null;
 }
 
 export interface IndexPoint {
@@ -57,6 +59,8 @@ export interface StockKline {
   points: KlinePoint[];
   /** 财报公布日（年报+季报，升序去重），供 K 线图叠加虚线 */
   pub_dates: string[];
+  is_realtime?: boolean;
+  quote_time?: string | null;
 }
 
 export interface VolatilityPoint {
@@ -84,6 +88,17 @@ export interface QuoteRow {
   date: string | null;
   close: number | null;
   pctChg: number | null;
+  is_realtime?: boolean;
+  quote_time?: string | null;
+}
+
+export interface RealtimeStatus {
+  is_trading: boolean;
+  is_realtime_active: boolean;
+  trade_date: string | null;
+  updated_at: string | null;
+  n_quotes: number;
+  source: string;
 }
 
 export interface HotStock {

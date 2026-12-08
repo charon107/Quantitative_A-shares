@@ -9,7 +9,7 @@ import { MaDuration } from "./pages/MaDuration";
 import { PaperTrade } from "./pages/PaperTrade";
 import { Status } from "./pages/Status";
 import { Login } from "./pages/Login";
-import { useStatus } from "./api/client";
+import { useRealtimeStatus, useStatus } from "./api/client";
 import { logout, tryRestoreSession, useAuthState } from "./api/auth";
 import { Loading } from "./components/States";
 import { SearchBox } from "./components/SearchBox";
@@ -99,6 +99,7 @@ export default function App() {
   const [maDurationPick, setMaDurationPick] = useState<number | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const status = useStatus();
+  const rtStatus = useRealtimeStatus();
   const loggedIn = useAuthState();
   const { favorites } = useFavorites();
   const theme = useThemeMode();
@@ -230,17 +231,30 @@ export default function App() {
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3.5">
             {renderSidebarNav(navigate)}
           </div>
-          {status.data?.latest_date && (
+          {(rtStatus.data?.trade_date || status.data?.latest_date) && (
             <div className="border-t border-line/70 px-3 py-3">
               <button
                 onClick={() => navigate("status")}
                 className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs text-muted transition hover:bg-panel/70 hover:text-ink"
               >
                 <span className="flex items-center gap-2 truncate">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
-                  <span className="nums truncate">{status.data.latest_date}</span>
+                  {rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active ? (
+                    <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                    </span>
+                  ) : (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                  )}
+                  <span className="nums truncate">
+                    {rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active
+                      ? `实时 ${rtStatus.data.updated_at ?? ""}`
+                      : rtStatus.data?.trade_date ?? status.data?.latest_date}
+                  </span>
                 </span>
-                <span className="nums shrink-0 font-medium text-ink/75">{status.data.n_codes} 只</span>
+                <span className="nums shrink-0 font-medium text-ink/75">
+                  {status.data?.n_codes ?? rtStatus.data?.n_quotes} 只
+                </span>
               </button>
             </div>
           )}
@@ -320,15 +334,37 @@ export default function App() {
                   <IconMoon size={15} />
                 </button>
               </div>
-              {status.data?.latest_date && (
+              {(rtStatus.data?.is_realtime_active || status.data?.latest_date) && (
                 <button
                   onClick={() => navigate("status")}
-                  className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-line bg-panel px-2.5 py-1.5 text-xs text-muted transition hover:border-clay/50 hover:text-ink xl:inline-flex"
-                  title="查看数据状态"
+                  className={`hidden shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition xl:inline-flex ${
+                    rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "border-line bg-panel text-muted hover:border-clay/50 hover:text-ink"
+                  }`}
+                  title="查看数据状态与实时行情"
                 >
-                  <span className="nums">{status.data.latest_date}</span>
-                  <span>·</span>
-                  <span className="nums">{status.data.n_codes} 只</span>
+                  {rtStatus.data?.is_trading && rtStatus.data?.is_realtime_active ? (
+                    <>
+                      <span className="relative flex h-2 w-2" aria-hidden>
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/75" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                      </span>
+                      <span className="font-medium">盘中实时</span>
+                      <span className="nums">{rtStatus.data.updated_at}</span>
+                    </>
+                  ) : rtStatus.data?.is_realtime_active ? (
+                    <>
+                      <span className="font-medium text-ink">今日终盘</span>
+                      <span className="nums">{rtStatus.data.trade_date}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="nums">{status.data?.latest_date}</span>
+                      <span>·</span>
+                      <span className="nums">{status.data?.n_codes} 只</span>
+                    </>
+                  )}
                 </button>
               )}
               {loggedIn && (
