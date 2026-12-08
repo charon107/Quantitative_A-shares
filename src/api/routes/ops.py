@@ -39,10 +39,10 @@ _WORKFLOW_CATALOG: list[dict[str, Any]] = [
     },
     {
         "id": "fundamentals_refresh.yml",
-        "name": "基本面财务刷新 + 逐年选股",
-        "category": "财务与选股",
-        "schedule": "每日 19:32（增量）· 5/9/11 月 5 日（全量）",
-        "description": "不填参数时执行全量财务刷新与逐年选股；填单日日期走按公告日增量；填起止日期走区间财报回补。",
+        "name": "财报日历 + 基本面财务刷新 + 逐年选股",
+        "category": "财报与选股",
+        "schedule": "每日 19:32（财报日历增量）· 5/9/11 月 5 日（全量）",
+        "description": "负责更新「财报日历」（业绩预告/快报/正式财报）与基本面数据。不填参数跑全量+选股；填单日日期走财报日历单日增量；填起止日期走区间回补。",
         "dangerous": False,
         "inputs": [
             {"name": "full", "label": "全历史重建（仅首次或重建勾选）", "type": "boolean", "default": False, "required": False},
