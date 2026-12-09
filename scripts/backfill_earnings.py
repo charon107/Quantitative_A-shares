@@ -1,17 +1,19 @@
-"""财报季回补脚本：对 [start, end] 逐日取披露名单，并集去重后逐股补正式财报。
+"""财报季回补脚本：对 [start, end] 逐日取正式财报披露名单 + 业绩预告，去重后补全。
 
-一次性回补因"每日财报名单失效"漏抓的正式财报（例：2026-07-25 ~ 2026-08-13）。
-复用 fetch_earnings_daily 的单股抓取（_fetch_one，每股 7 次调用）与全局限速/
-并发，产出文件名与全量/每日模式一致，服务器侧 load_fundamentals.py --incremental
+一次性回补区间内遗漏的正式财报与业绩预告（例：2026-11-03 ~ 2026-12-09）。
+- 正式财报：按披露日 tail_days=0 精确取主板名单，跨日并集去重后复用 fetch_earnings_daily
+  的单股抓取（_fetch_one，每股 7 次调用），避免多日回溯重复抓取。
+- 业绩预告：逐日调用 fetch_forecast_by_date 按公告日直取全主板预告，与单股抓到的预告
+  合并后按 (code, end_date, ann_date) 去重（与 fetch_earnings_daily 口径一致），
+  确保期间独立发布预告但未发正式财报的股票也能补齐。
+
+产出文件名与全量/每日模式一致，服务器侧 load_fundamentals.py --incremental
 只做 upsert（旧行不动），幂等。
-
-与 fetch_earnings_daily 的差异：按披露日 tail_days=0 精确取名单（回补区间已覆盖
-全部披露日，无需回溯尾），跨日并集去重后每股只抓一次，避免多日回溯重复抓取。
 
 用法（runner）：
   uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
     python scripts/backfill_earnings.py --outdir artifacts_fund \
-    --start 2026-07-25 --end 2026-08-13
+    --start 2026-11-03 --end 2026-12-09
 需环境变量 TUSHARE_TOKEN / TUSHARE_API_URL。
 """
 from __future__ import annotations
@@ -59,12 +61,21 @@ def main() -> None:
     # 这里直接抛 TushareFatalError，避免抓取脚本"成功但零数据"空跑
     tsc.assert_gateway_ok()
 
-    # 逐日取名单（tail_days=0：回补区间已覆盖全部披露日），跨日并集去重
+    # 逐日取正式财报名单（tail_days=0：回补区间已覆盖全部披露日）与按日业绩预告
     codes: set[str] = set()
+    forecast_days: list[pd.DataFrame] = []
     for d in _iter_dates(args.start, args.end):
         codes.update(tsc.fetch_disclosed_report_codes(d, tail_days=0))
+        fc = tsc.fetch_forecast_by_date(d)
+        if not fc.empty:
+            forecast_days.append(fc)
     codes = sorted(codes)
-    print(f"[backfill] {args.start} ~ {args.end} 正式财报名单（去重）{len(codes)} 只", flush=True)
+    forecast_day_rows = sum(len(f) for f in forecast_days)
+    print(
+        f"[backfill] {args.start} ~ {args.end} 正式财报名单（去重）{len(codes)} 只，"
+        f"按日业绩预告 {forecast_day_rows} 行",
+        flush=True,
+    )
     if args.limit:
         codes = codes[: args.limit]
 
@@ -75,11 +86,15 @@ def main() -> None:
         for key in per_stock:
             per_stock[key].append(frames[key])
 
+    forecast = _concat([*forecast_days, *per_stock["forecast"]])
+    if not forecast.empty:
+        forecast = forecast.drop_duplicates(["code", "end_date", "ann_date"], keep="last")
+
     outputs = {
         "fundamental.parquet": _concat(per_stock["annual"]),
         "fundamental_quarterly.parquet": _concat(per_stock["quarterly"]),
         "dividend.parquet": _concat(per_stock["dividend"]),
-        "forecast.parquet": _concat(per_stock["forecast"]),
+        "forecast.parquet": forecast,
         "express.parquet": _concat(per_stock["express"]),
     }
     for name, frame in outputs.items():
