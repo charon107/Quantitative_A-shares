@@ -36,7 +36,7 @@ jobs:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas \
+          uv run --no-project --with tushare==1.4.29 --with pandas \
             python scripts/check_gateway.py --wait 600
 
       - name: runner 抓取全部数据 -> parquet
@@ -47,7 +47,7 @@ jobs:
         run: |
           # 抓取是幂等的（parquet 覆盖写），整步重试安全；单次失败会白丢一整天增量
           for attempt in 1 2 3; do
-            if uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+            if uv run --no-project --with tushare==1.4.29 --with pandas --with pyarrow --with numpy \
                  python scripts/fetch_all_parquet.py --outdir artifacts --days "$DAYS"; then
               exit 0
             fi

@@ -26,7 +26,7 @@ jobs:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas \
+          uv run --no-project --with tushare==1.4.29 --with pandas \
             python scripts/check_gateway.py --wait 600
 
       - name: runner 抓估值历史 -> parquet
@@ -34,7 +34,7 @@ jobs:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+          uv run --no-project --with tushare==1.4.29 --with pandas --with pyarrow --with numpy \
             python scripts/backfill_valuation_parquet.py --outdir artifacts_val
 
       - name: 打代码 bundle（服务器免连 GitHub）

@@ -11,7 +11,7 @@ dependencies = [
     "matplotlib",
     "requests",
     "redis>=5.0.0,<6",
-    "tushare>=1.4.29",
+    "tushare==1.4.29",
     "duckdb>=1.0",
     "fastapi>=0.110",
     "uvicorn[standard]>=0.27",

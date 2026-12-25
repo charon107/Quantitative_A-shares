@@ -92,7 +92,7 @@ jobs:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas \
+          uv run --no-project --with tushare==1.4.29 --with pandas \
             python scripts/check_gateway.py --wait 900
 
       - name: runner 抓财务/指数 -> parquet（全量）
@@ -103,7 +103,7 @@ jobs:
         run: |
           FLAG=""
           if [ "${{ github.event.inputs.full }}" = "true" ]; then FLAG="--full"; fi
-          uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+          uv run --no-project --with tushare==1.4.29 --with pandas --with pyarrow --with numpy \
             python scripts/fetch_fundamentals_parquet.py --outdir artifacts_fund $FLAG
 
       - name: runner 回补财报 -> parquet
@@ -112,7 +112,7 @@ jobs:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
         run: |
-          uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+          uv run --no-project --with tushare==1.4.29 --with pandas --with pyarrow --with numpy \
             python scripts/backfill_earnings.py --outdir artifacts_fund \
             --start "${{ github.event.inputs.backfill_start }}" \
             --end "${{ github.event.inputs.backfill_end }}"
@@ -125,7 +125,7 @@ jobs:
         run: |
           # 增量峰值日 ~25 分钟，重试一次不会撞 timeout-minutes；全量不重试（会超时）
           for attempt in 1 2; do
-            if uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
+            if uv run --no-project --with tushare==1.4.29 --with pandas --with pyarrow --with numpy \
                  python scripts/fetch_earnings_daily.py --outdir artifacts_fund \
                  --date "${{ steps.mode.outputs.target_date }}" ${{ steps.mode.outputs.express_flag }}; then
               exit 0
