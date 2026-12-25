@@ -10,7 +10,12 @@ on:
   schedule:
     - cron: "17 9 * * 1-5"   # 17:17 北京（UTC 09:17，工作日）
     - cron: "17 11 * * 1-5"  # 19:17 北京（兜底）
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "抓取最近 N 个交易日（默认 3，缺口回补时可调大）"
+        type: string
+        default: "3"
 
 concurrency:
   group: daily-ingest
@@ -38,11 +43,12 @@ jobs:
         env:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           TUSHARE_API_URL: ${{ secrets.TUSHARE_API_URL }}
+          DAYS: ${{ github.event.inputs.days || '3' }}
         run: |
           # 抓取是幂等的（parquet 覆盖写），整步重试安全；单次失败会白丢一整天增量
           for attempt in 1 2 3; do
             if uv run --no-project --with tushare --with pandas --with pyarrow --with numpy \
-                 python scripts/fetch_all_parquet.py --outdir artifacts --days 3; then
+                 python scripts/fetch_all_parquet.py --outdir artifacts --days "$DAYS"; then
               exit 0
             fi
             echo "::warning::抓取第 $attempt/3 次失败"
